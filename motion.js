@@ -57,6 +57,9 @@ function flow(K, t, out, g) {
 const GROUP = [...LEADOF, 3, 3];
 function sampleChain(keys, t, start, end, out) {
   const K = keys.K ||= [{ t: 0, e: enc(start), sh: 1 }, ...keys.map(([kt, p, sh]) => ({ t: kt, e: p ? enc(p) : enc(end), sh, end: !p }))]; enc(start, K[0].e); for (const k of K) if (k.end) enc(end, k.e);
+  { const a = K[0].e, k1 = K[1], o = k1.e0 ||= k1.e; if (!k1.end && K[2] && k1.sh <= 1.5 && k1.t < 12) { // mid-combination there is no time to wind right back up: the shorter the time and the longer the way, the smaller the wind-up
+      let d = Math.abs(o[KI.yaw] + o[KI.cyaw] - a[KI.yaw] - a[KI.cyaw]) * .45; d += Math.max(...HANDS.map(([i]) => Math.hypot(o[i] - a[i], o[i + 1] - a[i + 1], o[i + 2] - a[i + 2]))); const k = clamp(.125 * k1.t / Math.max(d, .01), .5, 1);
+      if (k >= 1) k1.e = o; else { const e = k1.es ||= o.slice(); for (let i = 0; i < e.length; i++) e[i] = GROUP[i] === 3 || GROUP[i] < 2 ? a[i] + (o[i] - a[i]) * k : o[i]; for (const i of [KI.ax, KI.bx]) for (let j = 0; j < 5; j++) e[i + j] = o[i + j]; k1.e = e; } } }
   for (let g = 0; g < 4; g++) flow(K, Math.max(0, t + LEADS[g]), _ec, g); return dec(_ec, out);
 }
 
@@ -82,6 +85,15 @@ class Motion {
     const { x, v, last } = this, e = enc(q, _ed);
     for (let i = 0; i < e.length; i++) { const [w, z] = SPRING[i] || SPRING[KI.lx], tv = (e[i] - last[i]) / dt; last[i] = e[i]; const goal = e[i] + tv * 1.5 * z / w; v[i] = (v[i] + dt * w * w * (goal - x[i])) / (1 + 2 * z * w * dt + w * w * dt * dt); x[i] += v[i] * dt; e[i] = x[i]; }
     if (jolt) for (const k in jolt) e[KI[k]] += jolt[k]; dec(e, q);
+  }
+  // the next move starts from where a steered hand or foot really is, not from where the last move would have taken it
+  settle(p, f, s) {
+    const S = this.sw.R; if (!S) return; for (const k in S) {
+      const R = S[k], d = R.a; if (R.w < .05 || d.lengthSq() < 1e-6) { R.w = 0; R.a.set(0, 0, 0); continue; } const X = KI[k + 'x'], arm = k === 'l' || k === 'r', put = e => { if (!arm) { e[X] += d.x; e[X + 1] += d.y; e[X + 2] += d.z; return; } const q = dec(e, new Float64Array(NP)); q[X] += d.x; q[X + 1] += d.y; q[X + 2] += d.z; const n = enc(q, _ed), r = k === 'l' ? NP : NP + 1; for (const i of [X, X + 1, X + 2, r]) e[i] = n[i]; };
+      p[X] += d.x; p[X + 1] += d.y; p[X + 2] += d.z; put(this.x); put(this.last); for (const i of arm ? [X, X + 1, X + 2, k === 'l' ? NP : NP + 1] : [X, X + 1, X + 2]) this.v[i] *= .2;
+      if (!arm) { const c = this.carry[k === 'a' ? 0 : 1]; _cw.set(f * d.z * s, d.y * s, -f * d.x * s); c.x.add(_cw); c.y.add(_cw); c.u.multiplyScalar(.2); c.v.multiplyScalar(.2); }
+      R.a.set(0, 0, 0); R.v.set(0, 0, 0); R.w = 0;
+    }
   }
   // feet stay where they were put; when the body has moved too far from one, that foot takes a step
   plant(F, q, dt, ok) {

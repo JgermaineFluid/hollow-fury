@@ -118,6 +118,16 @@ function elbowPlane(s, a, T, qC, chest, e, l1, l2, st, dt) {
   if (st) { if (st.n && dt < .1) { n0.copy(st.n).addScaledVector(ax, -st.n.dot(ax)); if (n0.lengthSq() > .02) { n0.normalize(); const an = n0.angleTo(n); if (an > .001) { const step = Math.min(an * (1 - Math.exp(-dt * 24)), dt * 15); l.crossVectors(n0, n); const sg = l.dot(ax) < 0 ? -1 : 1; n.copy(n0).applyQuaternion(q.setFromAxisAngle(ax, sg * step)); } } } (st.n ||= V()).copy(n); }
   return n;
 }
+// a limb that was steered onto a target does not drop it in one frame: what is left of the steering keeps its speed and fades away under the next move
+function steer(sw, k, aim, T, dt) {
+  const on = aim && aim.limb === k, w = on ? aim.w : 0; if (!sw) { if (on) T.lerp(aim.v, w); return; }
+  const R = (sw.R ||= {})[k] ||= { a: V(), v: V(), r: V(), rv: V(), n: V(), w: 0 }; R.n.set(0, 0, 0); if (on) R.n.copy(aim.v).sub(T).multiplyScalar(w);
+  if (dt >= .004) {
+    if (w < R.w - .2) { R.r.add(R.a).sub(R.n); R.rv.add(R.v).clampLength(0, 7); R.v.set(0, 0, 0); } else R.v.copy(R.n).sub(R.a).divideScalar(dt).clampLength(0, 7);
+    const W = 25, q = 1 / (1 + W * dt) ** 2; R.rv.addScaledVector(R.r, -W * W * dt).multiplyScalar(q); R.r.addScaledVector(R.rv, dt); if (R.r.length() > .7) R.r.setLength(.7); R.a.copy(R.n); R.w = w;
+  }
+  T.add(R.n).add(R.r);
+}
 function applyPose(B, p, aim, air, arm, sw, dt = 1 / 60) {
   const g = k => p[KI[k]], P = B[0].position.set(g('px'), g('py'), g('pz'));
   eul(g('pit'), g('yaw'), g('rol'), _.qP); eul(g('pit') + g('cpit'), g('yaw') + g('cyaw'), g('rol') + g('crol'), _.qC); eul(g('hpit'), g('hyaw'), g('hrol'), _.qH);
@@ -130,7 +140,7 @@ function applyPose(B, p, aim, air, arm, sw, dt = 1 / 60) {
   const LA = [1, 'L', 'l', 5], RA = [-1, 'R', 'r', 8]; WPN.on = false; let gripT = null;
   for (const [s, c, k, i] of arm && arm.hand === 'l' ? [LA, RA] : [RA, LA]) {
     const a = _.a.copy((B.sh || OFF.sh)[c]).applyQuaternion(_.qC).add(B[2].position), T = _.b.set(g(k + 'x'), g(k + 'y'), g(k + 'z')).add(B[2].position);
-    if (aim && aim.limb === k) T.lerp(aim.v, aim.w);
+    steer(sw, k, aim, T, dt);
     if (gripT) T.lerp(gripT, arm.tw);
     T.y = Math.max(T.y, .05);
     const l1 = LEN['ua' + c], l2 = LEN['fa' + c], L = l1 + l2; _A.iq.copy(_.qC).invert();
@@ -153,7 +163,7 @@ function applyPose(B, p, aim, air, arm, sw, dt = 1 / 60) {
   const fw = _.m.set(0, 0, 1).applyQuaternion(_.qP).clone();
   for (const [s, c, k, i] of [[1, 'L', 'a', 11], [-1, 'R', 'b', 14]]) {
     const a = _.a.copy(OFF.hip[c]).applyQuaternion(_.qP).add(P), T = _.b.set(g(k + 'x'), g(k + 'y'), g(k + 'z'));
-    if (aim && aim.limb === k) T.lerp(aim.v, aim.w);
+    steer(sw, k, aim, T, dt);
     const w = g(k + 'w'), lift = air ? 1 : Math.min(Math.max((T.y - .2) / .25, 0), 1);
     const pole = _.c.set(Math.sin(w) * .8 + s * .12, .12, Math.cos(w) * .8 + .2).lerp(fw, lift); if (g('pit') < -1) pole.set(s * .15, 1, .2);
     const F = bend(B, i, i + 1, a, T, LEN['th' + c], LEN['sh' + c], pole, 'th' + c, 'sh' + c);
