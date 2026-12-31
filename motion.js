@@ -33,6 +33,34 @@ Object.assign(POSES, {
   hitLow: cr({ py: .6, cpit: .3, crol: .2, hpit: .1, hrol: .2, lx: .24, ly: -.02, lz: .24, rx: -.26, ry: -.02, rz: .18, le: .5, re: .5 }),
 });
 POSES.fold = pose({ py: .72, pz: -.08, pit: .3, cpit: .85, hpit: .95, hrol: .2, lx: .06, ly: -.24, lz: .22, le: .2, rx: -.06, ry: -.26, rz: .2, re: .2, az: .12, bz: -.3, bp: .5, by: .12 });
+/* What a blow does depends on where it lands, what it was, and which way it was going. d is the side the victim is knocked toward: 1 the lead side, -1 the rear side.
+   Every reaction has two shapes: the instant the blow bites, and what the body does about it. L and R are where the hands go, measured from the chest. */
+const REACT = {
+  snap: d => [{ hpit: -.62, cpit: -.2, pz: -.05, hyaw: .16 * d, L: [.24, -.1, .32], R: [-.28, -.08, .22], hw: .6 }, { hpit: .12, cpit: .1, pz: -.05, L: [.14, .08, .34], R: [-.12, .1, .24], hw: .5 }],
+  turn: d => [{ hyaw: 1.05 * d, hrol: -.34 * d, hpit: -.12, cyaw: .5 * d, crol: -.16 * d, yaw: .16 * d, px: .03 * d, py: -.02, L: d > 0 ? [.48, -.04, .1] : [.14, -.18, .34], R: d > 0 ? [-.12, -.18, .34] : [-.5, -.04, .04], hw: .85 }, { hyaw: .55 * d, hpit: .36, hrol: -.12 * d, cpit: .26, cyaw: .22 * d, py: -.05, pz: -.04, L: [.2, -.14, .28], R: [-.2, -.12, .22], hw: .7 }],
+  reel: d => [{ hyaw: 1.2 * d, hrol: -.42 * d, hpit: -.2, cyaw: .72 * d, crol: -.26 * d, yaw: .42 * d, px: .05 * d, py: -.04, pit: -.06, L: d > 0 ? [.48, .12, -.02] : [.06, .02, .42], R: d > 0 ? [-.04, .02, .42] : [-.48, .12, -.04], hw: .95 }, { hyaw: .4 * d, hpit: .55, cpit: .5, cyaw: .35 * d, crol: .12 * d, yaw: .2 * d, py: -.12, pz: -.08, pit: .1, L: [.26, -.3, .2], R: [-.26, -.32, .16], hw: .9 }],
+  lift: d => [{ hpit: -1.0, cpit: -.38, pit: -.14, py: .045, pz: -.04, hyaw: .15 * d, L: [.34, -.2, .1], R: [-.36, -.22, .04], hw: .9, ap: .35, bp: .45, ay: .04, by: .05 }, { hpit: .3, cpit: .22, py: -.09, pz: -.08, L: [.24, -.18, .24], R: [-.24, -.16, .2], hw: .75 }],
+  fold: d => [{ cpit: .42, pit: .28, yaw: .2, cyaw: .1, pz: -.17, py: -.07, hpit: -.12, L: [.1, -.24, .2], R: [-.08, -.27, .2], hw: 1, ap: .3, bp: .35 }, { cpit: .5, pit: .3, yaw: .26, cyaw: .14, pz: -.14, py: -.15, hpit: .72, L: [.05, -.27, .17], R: [-.07, -.3, .17], hw: 1 }],
+  ribs: d => [{ crol: -.42 * d, cyaw: .28 * d, px: .06 * d, hrol: .08 * d, cpit: .2, py: -.04, pz: -.05, L: d < 0 ? [.2, -.24, .1] : [.36, .06, .2], R: d > 0 ? [-.2, -.24, .1] : [-.38, .06, .16], hw: .9 }, { crol: .14 * d, cpit: .32, pit: .12, yaw: .14, hpit: .4, hrol: .1 * d, py: -.1, L: d < 0 ? [.13, -.28, .14] : [.14, .02, .3], R: d > 0 ? [-.13, -.28, .14] : [-.12, .02, .26], hw: .95 }],
+  buckle: d => [{ py: -.15, pz: -.06, pit: .1, cpit: .12, hpit: .2, crol: -.16 * d, rol: -.1 * d, L: [.34, -.06, .3], R: [-.34, -.02, .16], hw: .8, az: -.12, ap: .5, ay: .05 }, { py: -.09, pit: .1, cpit: .26, hpit: .1, L: [.22, -.12, .32], R: [-.2, -.06, .24], hw: .6, az: -.05 }],
+  crush: d => [{ py: -.21, hpit: .85, cpit: .42, pit: .1, hrol: -.12 * d, L: [.24, -.26, .22], R: [-.24, -.28, .18], hw: .9 }, { py: -.13, hpit: .5, cpit: .4, L: [.18, .1, .24], R: [-.16, .12, .2], hw: .7 }],
+  shove: d => [{ pz: -.24, cpit: .34, pit: -.04, hpit: .42, py: -.03, L: [.17, .06, .5], R: [-.17, .02, .46], hw: 1, ap: -.2 }, { pit: -.16, cpit: -.2, hpit: -.2, pz: -.1, py: -.05, L: [.42, .1, .16], R: [-.44, .12, .08], hw: .8 }],
+  cut: d => [{ pz: -.13, cpit: -.24, cyaw: .42 * d, crol: -.22 * d, hpit: -.26, hyaw: .55 * d, hrol: -.15 * d, L: d > 0 ? [.42, .16, .06] : [.24, .12, .34], R: d > 0 ? [-.2, .1, .34] : [-.44, .16, .02], hw: .9 }, { cpit: .36, hpit: .4, cyaw: .1 * d, py: -.08, pz: -.06, L: [-.02, -.08, .2], R: [-.14, -.16, .22], hw: .85 }],
+};
+{ const bake = o => { const v = new Float64Array(PK.length); for (const k in o) if (k !== 'L' && k !== 'R' && k !== 'hw') v[KI[k]] = o[k]; return { v, L: o.L, R: o.R, hw: o.hw }; }; for (const k in REACT) { const f = REACT[k]; REACT[k] = { 1: f(1).map(bake), '-1': f(-1).map(bake) }; } }
+function reactTo(m, d, dx, dy) { // which of them this blow causes. dx, dy: which way the fist, foot or blade was moving, sideways and up
+  const a = m.aim, big = m.heavy || m.rk >= 3, side = dx >= 0 ? 1 : -1; let k;
+  if (a === 'chin') k = 'lift'; else if (a === 'shin') k = 'buckle'; else if (m.lv === 'over' && a === 'head' && (m.slam || dy < -.45)) k = 'crush'; else if (m.blade && m.limb === 'w') k = a === 'gut' && Math.abs(dx) < .3 ? 'fold' : 'cut';
+  else if (a === 'gut') k = 'fold'; else if (a === 'ribs') k = 'ribs'; else if (a === 'chest') k = 'shove'; else k = m.launch ? 'lift' : big && (Math.abs(dx) > .3 || m.dmg >= 11) ? 'reel' : m.dmg >= 6 ? 'turn' : 'snap';
+  return { k, d: side, low: d.low && d.st === 'crouch' };
+}
+const _ss = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+function reactPose(rx, c, t, stun, pw, out) { // c: the stance it starts from and comes back to
+  const [a, b] = REACT[rx.k][rx.d], w1 = _ss((t + 1) / 3.5) * (1 - _ss((t - 6) / clamp(stun * .36, 6, 12))), w2 = _ss((t - 5) / 7) * (1 - _ss((t - stun * .58) / Math.max(6, stun * .42))), low = rx.low ? .6 : 1;
+  for (let i = 0; i < out.length; i++) out[i] = c[i] + (a.v[i] * w1 * pw * 1.45 + b.v[i] * w2 * Math.min(pw, 1) * 1.35) * low;
+  for (const [i, h] of [[KI.lx, 'L'], [KI.rx, 'R']]) { const u1 = Math.min(1, a.hw * w1 * pw * 1.35), u2 = Math.min(1, b.hw * w2 * pw * 1.3); for (let j = 0; j < 3; j++) out[i + j] += (a[h][j] - c[i + j]) * u1 * (1 - u2) + (b[h][j] - c[i + j]) * u2; }
+  return out;
+}
 const softHit = (stance, hit, k, out) => { for (let i = 0; i < out.length; i++) out[i] = stance[i] + (hit[i] - stance[i]) * k; return out; };
 
 /* ---- the chain of a strike: hips start it, chest carries it, hands arrive, head follows ---- */
@@ -55,11 +83,20 @@ function flow(K, t, out, g) {
   return out;
 }
 const GROUP = [...LEADOF, 3, 3];
+/* hands go to a strike and home again by the short way: a wind-up keeps its pull back but loses most of its detour, so no arm draws a circle to throw one punch */
+const _p0 = V(), _p1 = V(), _p2 = V(), handAt = (e, i, r, o) => { o.set(e[i], e[i + 1], e[i + 2]); const l = o.length(); return l > .06 ? o.multiplyScalar(e[r] / l) : o; };
+function direct(K) {
+  let a = 1, z = K.length - 1; while (a < z && K[a].sh <= 1.5) a++; if (a >= z) return; while (z > a && K[z].sh <= 1.5) z--; const N = K.length - 1;
+  for (let j = 1; j < N; j++) { if (j >= a && j <= z) continue; const k = K[j], A = j < a ? K[0] : K[z], B = j < a ? K[a] : K[N], src = k.e; k.eo ||= j === 1 && k.e0 ? k.e0 : src; const e = k.ep ||= src.slice(); for (let i = 0; i < e.length; i++) e[i] = src[i];
+    for (const [i, , r] of HANDS) { handAt(A.e, i, r, _p0); handAt(B.e, i, r, _p1).sub(_p0); handAt(src, i, r, _p2).sub(_p0); const d = _p1.lengthSq(), t = d > 1e-5 ? clamp(_p2.dot(_p1) / d, -1.2, 1.4) : 0; _p1.multiplyScalar(t); _p2.sub(_p1).multiplyScalar(j < a ? .4 : .5).add(_p1).add(_p0); if (_p2.length() < .13) _p2.setLength(.13); e[i] = _p2.x; e[i + 1] = _p2.y; e[i + 2] = _p2.z; e[r] = _p2.length(); }
+    k.e = e; }
+}
 function sampleChain(keys, t, start, end, out) {
-  const K = keys.K ||= [{ t: 0, e: enc(start), sh: 1 }, ...keys.map(([kt, p, sh]) => ({ t: kt, e: p ? enc(p) : enc(end), sh, end: !p }))]; enc(start, K[0].e); for (const k of K) if (k.end) enc(end, k.e);
+  const K = keys.K ||= [{ t: 0, e: enc(start), sh: 1 }, ...keys.map(([kt, p, sh]) => ({ t: kt, e: p ? enc(p) : enc(end), sh, end: !p }))]; enc(start, K[0].e); for (const k of K) { if (k.eo) k.e = k.eo; if (k.end) enc(end, k.e); }
   { const a = K[0].e, k1 = K[1], o = k1.e0 ||= k1.e; if (!k1.end && K[2] && k1.sh <= 1.5 && k1.t < 12) { // mid-combination there is no time to wind right back up: the shorter the time and the longer the way, the smaller the wind-up
       let d = Math.abs(o[KI.yaw] + o[KI.cyaw] - a[KI.yaw] - a[KI.cyaw]) * .45; d += Math.max(...HANDS.map(([i]) => Math.hypot(o[i] - a[i], o[i + 1] - a[i + 1], o[i + 2] - a[i + 2]))); const k = clamp(.125 * k1.t / Math.max(d, .01), .5, 1);
       if (k >= 1) k1.e = o; else { const e = k1.es ||= o.slice(); for (let i = 0; i < e.length; i++) e[i] = GROUP[i] === 3 || GROUP[i] < 2 ? a[i] + (o[i] - a[i]) * k : o[i]; for (const i of [KI.ax, KI.bx]) for (let j = 0; j < 5; j++) e[i + j] = o[i + j]; k1.e = e; } } }
+  if (keys.straight) direct(K);
   for (let g = 0; g < 4; g++) flow(K, Math.max(0, t + LEADS[g]), _ec, g); return dec(_ec, out);
 }
 
@@ -81,7 +118,7 @@ class Motion {
   constructor(p, f) { this.x = [...enc(p)]; this.v = this.x.map(() => 0); this.last = this.x.slice(); this.sw = {}; this.f = f; this.feet = [{ on: 0 }, { on: 0 }]; this.carry = [new Carry(), new Carry()]; this.wt = 0; }
   turn(a) { const m = mirror(a.slice(0, NP)); m.push(a[NP + 1], a[NP]); return m; }
   follow(q, f, dt, jolt) {
-    if (f !== this.f) { this.x = this.turn(this.x); this.v = this.turn(this.v); this.last = this.turn(this.last); this.f = f; this.feet[0].on = this.feet[1].on = 0; const o = this.sw; this.sw = { 5: o[8], 8: o[5] }; for (const i of [5, 8]) this.sw[i]?.c?.flip(); for (const c of this.carry) c.flip(); for (const i of [5, 8]) { const w = this.sw[i]; if (w?.n) { w.n.y *= -1; w.n.z *= -1; w.h && (w.h.x *= -1); } } }
+    if (f !== this.f) { this.x = this.turn(this.x); this.v = this.turn(this.v); this.last = this.turn(this.last); this.f = f; this.feet[0].on = this.feet[1].on = 0; const o = this.sw; this.sw = { 5: o[8], 8: o[5], ct: -(o.ct || 0), c0: -(o.ct || 0) }; for (const i of [5, 8]) this.sw[i]?.c?.flip(); for (const c of this.carry) c.flip(); for (const i of [5, 8]) { const w = this.sw[i]; if (w?.n) { w.n.y *= -1; w.n.z *= -1; w.h && (w.h.x *= -1); } } }
     const { x, v, last } = this, e = enc(q, _ed);
     for (let i = 0; i < e.length; i++) { const [w, z] = SPRING[i] || SPRING[KI.lx], tv = (e[i] - last[i]) / dt; last[i] = e[i]; const goal = e[i] + tv * 1.5 * z / w; v[i] = (v[i] + dt * w * w * (goal - x[i])) / (1 + 2 * z * w * dt + w * w * dt * dt); x[i] += v[i] * dt; e[i] = x[i]; }
     if (jolt) for (const k in jolt) e[KI[k]] += jolt[k]; dec(e, q);
