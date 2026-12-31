@@ -45,7 +45,7 @@ const Closet = {
     this.ret = 0; G.streak = 0; G.lost = 0; G.bout = null; show('title'); showPick();
   },
   leave() { this.live = false; this.job++; this.play = null; $('closet').hidden = true; document.body.classList.remove('dressing'); cam.clearViewOffset(); G.spin = 0; }, // straight into a fight or a scene
-  view() { const W = innerWidth, H = innerHeight; if (W < H) cam.setViewOffset(W, H, 0, H * .2, W, H); else cam.setViewOffset(W, H, -W * .2, H * .075, W, H); },
+  view() { const W = VP.w, H = VP.h; if (W < H) cam.setViewOffset(W, H, 0, H * .2, W, H); else cam.setViewOffset(W, H, -W * .2, H * .075, W, H); },
   fill() {
     const B = this.B, L = this.list = B.items(this.o, this.tab), tabs = B.tabs || []; $('cname').textContent = B.name || this.o.name; $('cprev').hidden = $('cnext').hidden = !!B.name; $('cpurse').hidden = false;
     $('ctabs').hidden = !tabs.length; $('ctabs').replaceChildren(...tabs.map((t, i) => { const b = document.createElement('button'); b.textContent = typeof t === 'function' ? t() : t; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', i === this.tab); if (B.dot?.(i)) b.className = 'dot'; b.onclick = () => { if (this.tab === i) return; this.tab = i; this.sel = -1; this.fill(); this.wear(); }; return b; }));
@@ -73,4 +73,4 @@ $('fits').onclick = () => { if (G.ready) Closet.open('shop', Market.ready() ? 4 
 $('rnext').onclick = () => { if (G.bout) return; Closet.ret = 1; Closet.open('shop', 0, +$('rnext').dataset.i + 1); }; // a run survives a visit to the shop
 $('bounty').onclick = () => { G.bounty = G.offer; startMatch(); };
 { let x0 = null; const s = $('cspin'); s.onpointerdown = e => { x0 = e.clientX - (G.spin || 0) * 130; try { s.setPointerCapture(e.pointerId); } catch (_) { } }; s.onpointermove = e => { if (x0 !== null) G.spin = (e.clientX - x0) / 130; }; s.onpointerup = s.onpointercancel = () => x0 = null; } // drag to turn them round
-addEventListener('resize', () => { if (Closet.live) Closet.view(); });
+addEventListener('sized', () => { if (Closet.live) Closet.view(); });

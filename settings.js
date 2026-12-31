@@ -3,7 +3,7 @@
 const Pads = {
   v: { s: 1, o: 1, px: 0, py: 0, ax: 0, ay: 0, swap: 0, ...store.get('pads', {}) },
   apply() { // offsets are kept as a share of the screen, and nothing may leave it
-    const v = this.v, W = innerWidth, H = innerHeight, P = $('pad'), R = $('acts'), b = document.body; b.classList.toggle('swap', !!v.swap); for (const e of [P, R]) { e.style.setProperty('--ks', v.s); e.style.setProperty('--ko', v.o); e.style.transform = 'none'; }
+    const v = this.v, W = VP.w, H = VP.h, P = $('pad'), R = $('acts'), b = document.body; b.classList.toggle('swap', !!v.swap); for (const e of [P, R]) { e.style.setProperty('--ks', v.s); e.style.setProperty('--ko', v.o); e.style.transform = 'none'; }
     const both = P.offsetWidth + R.offsetWidth; if (both > W - 28) for (const e of [P, R]) e.style.setProperty('--ks', v.s * (W - 28) / both);
     for (const [e, x, y] of [[P, 'px', 'py'], [R, 'ax', 'ay']]) { const r = e.getBoundingClientRect(); if (!r.width) { this.late = 1; continue; } const top = e === R ? H * .3 : H * .2, dx = clamp(v[x] * W, 4 - r.left, W - 4 - r.right), dy = clamp(v[y] * H, Math.min(0, top - r.top), H - 6 - r.bottom); e.style.transform = `translate(${dx}px,${dy}px)`; }
   },
@@ -17,11 +17,11 @@ const Pads = {
 };
 { const e = $('pedrag'); let g = null; const at = (b, v) => { const r = b.getBoundingClientRect(); return Math.hypot(v.clientX - (r.left + r.right) / 2, v.clientY - (r.top + r.bottom) / 2); };
   e.addEventListener('pointerdown', v => { v.preventDefault(); const p = at($('pad'), v) < at($('acts'), v) ? 'p' : 'a', m = new DOMMatrix(getComputedStyle($(p === 'p' ? 'pad' : 'acts')).transform); g = { p, x: v.clientX - m.e, y: v.clientY - m.f }; try { e.setPointerCapture(v.pointerId); } catch (_) { } });
-  e.addEventListener('pointermove', v => { if (!g) return; Pads.v[g.p + 'x'] = (v.clientX - g.x) / innerWidth; Pads.v[g.p + 'y'] = (v.clientY - g.y) / innerHeight; Pads.apply(); });
-  const up = () => { if (!g) return; const p = g.p, m = new DOMMatrix(getComputedStyle($(p === 'p' ? 'pad' : 'acts')).transform); Pads.v[p + 'x'] = m.e / innerWidth; Pads.v[p + 'y'] = m.f / innerHeight; g = null; Pads.save(); }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); }
+  e.addEventListener('pointermove', v => { if (!g) return; Pads.v[g.p + 'x'] = (v.clientX - g.x) / VP.w; Pads.v[g.p + 'y'] = (v.clientY - g.y) / VP.h; Pads.apply(); });
+  const up = () => { if (!g) return; const p = g.p, m = new DOMMatrix(getComputedStyle($(p === 'p' ? 'pad' : 'acts')).transform); Pads.v[p + 'x'] = m.e / VP.w; Pads.v[p + 'y'] = m.f / VP.h; g = null; Pads.save(); }; e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); }
 $('pesm').onclick = () => Pads.bump('s', -.05, .75, 1.3); $('pesp').onclick = () => Pads.bump('s', .05, .75, 1.3); $('peom').onclick = () => Pads.bump('o', -.15, .4, 1.6); $('peop').onclick = () => Pads.bump('o', .15, .4, 1.6);
 $('peswap').onclick = () => { const v = Pads.v; v.swap = v.swap ? 0 : 1; v.px = v.py = v.ax = v.ay = 0; Pads.save(); }; $('pereset').onclick = () => { Object.assign(Pads.v, { s: 1, o: 1, px: 0, py: 0, ax: 0, ay: 0, swap: 0 }); Pads.save(); Pads.marks(); }; $('pedone').onclick = () => Pads.done();
-addEventListener('resize', () => Pads.apply()); { const s2 = show; show = m => { s2(m); if (!['title', 'result', 'scene'].includes(m) && Pads.late) { Pads.late = 0; Pads.apply(); } }; } Pads.late = 1;
+addEventListener('sized', () => Pads.apply()); { const s2 = show; show = m => { s2(m); if (!['title', 'result', 'scene'].includes(m) && Pads.late) { Pads.late = 0; Pads.apply(); } }; } Pads.late = 1;
 
 /* ---- progress as a code: other games' players lose everything with the phone ---- */
 const Backup = {
@@ -53,7 +53,7 @@ Settings.mark();
 const Full = {
   app: navigator.standalone === true || matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches, ios: /iPhone|iPod/.test(navigator.userAgent), alone: (() => { try { return window.top === window; } catch (e) { return false; } })(), own: !!document.querySelector('link[rel=manifest]'),
   can() { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); }, on() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
-  async toggle() { const e = document.documentElement; try { store.set('nofull', this.on() ? 1 : 0); if (this.on()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); else { await (e.requestFullscreen || e.webkitRequestFullscreen).call(e, { navigationUI: 'hide' }); screen_lock(); } } catch (x) { toast('Full screen', 'This browser said no'); } },
+  async toggle() { const e = document.documentElement; try { store.set('nofull', this.on() ? 1 : 0); if (this.on()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document); else { await (e.requestFullscreen || e.webkitRequestFullscreen).call(e, { navigationUI: 'hide' }); } } catch (x) { toast('Full screen', 'This browser said no'); } },
   mark() { $('full').textContent = this.on() ? 'Leave full screen' : 'Full screen'; $('full').hidden = this.app || !(this.can() || (this.ios && this.own && this.alone)); },
   tell() { $('instp').textContent = 'Tap the Share button in Safari, choose Add to Home Screen, then open Hollow Fury from its new icon. No address bar, and it loads faster.'; $('inst').hidden = false; }
 };

@@ -36,7 +36,7 @@ const Guide = {
     const lk = Closet.look(o.id); if (A?.o !== o || A.look !== lk) { A?.dispose(); A = make(o, 0, lk); } if (!D || D.o !== foe) { D?.dispose(); D = make(foe, 1); } A.arms.trail.visible = D.arms.trail.visible = true; $('load').hidden = true; Market.equip(A);
     this.mute ||= ['voice', 'say', 'announce'].map(k => [k, Object.getOwnPropertyDescriptor(Sound, k), Sound[k] = () => 0]); G.train = 1; G.demo = new Demo(); G.demo.start(this.cur()); this.view();
   },
-  view() { const W = innerWidth, H = innerHeight, port = W < H; if (port) { cam.setViewOffset(W, H, 0, H * .235, W, H); this.zoom = 1.1; } else { cam.setViewOffset(W, H, -W * .235, H * .15, W, H); this.zoom = 1.3; } },
+  view() { const W = VP.w, H = VP.h, port = W < H; if (port) { cam.setViewOffset(W, H, 0, H * .235, W, H); this.zoom = 1.1; } else { cam.setViewOffset(W, H, -W * .235, H * .15, W, H); this.zoom = 1.3; } },
   leave() { this.live = false; this.job++; G.demo = null; FX.clear(); cam.clearViewOffset(); document.body.classList.remove('demo'); for (const [k, d] of this.mute || []) d ? Object.defineProperty(Sound, k, d) : delete Sound[k]; this.mute = null; clearShots(); G.stop = G.slowT = G.shake = G.zoom = 0; G.slow = 1; G.cine = null; $('hud').classList.remove('dim'); $('banner').className = ''; if (A) { A.auto = null; } },
   close() { const live = this.live; $('guide').hidden = true; if (live) { this.leave(); G.train = 0; show('title'); showPick(); } },
   cur() { return this.list[this.sel]; },
@@ -92,4 +92,4 @@ class Demo {
   }
 }
 $('moves').onclick = () => { if (G.ready) Guide.open(true); }; $('moves2').onclick = () => Guide.open(false); $('gclose').onclick = () => Guide.close(); $('gprev').onclick = () => Guide.turn(-1); $('gnext').onclick = () => Guide.turn(1); $('gtry').onclick = () => Guide.practise();
-addEventListener('resize', () => { if (Guide.live) Guide.view(); });
+addEventListener('sized', () => { if (Guide.live) Guide.view(); });

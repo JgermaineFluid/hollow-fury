@@ -27,8 +27,19 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, p
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .1, 60); let quality = clampQ(+store.get('q', 0) || (matchMedia('(pointer:coarse)').matches ? 1.6 : 2)); function clampQ(q) { return Math.min(devicePixelRatio || 1, Math.max(.75, q)); } // sharpness: learned once, then remembered on this phone
 const arena = buildArena(scene, renderer);
-function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(quality); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-addEventListener('resize', size); size();
+/* One place decides how big the screen is, and everything else asks VP. Phones often report the old size for a moment after a turn, so it is measured again until it settles. */
+const VP = {
+  w: 0, h: 0, q: 0, home: window.top === window && /iPhone|iPod/.test(navigator.userAgent) && (navigator.standalone === true || matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches), t: [],
+  read() { // opened from an iPhone's Home Screen the game owns the whole screen, whose size is known even while the page's own numbers are stale
+    const b = document.body.style; if (this.home) { const a = Math.min(screen.width, screen.height), z = Math.max(screen.width, screen.height), land = matchMedia('(orientation:landscape)').matches; b.width = (land ? z : a) + 'px'; b.height = (land ? a : z) + 'px'; }
+    const v = $('view'); return [v.clientWidth || innerWidth, v.clientHeight || innerHeight];
+  },
+  check() { const [w, h] = VP.read(); if (scrollX || scrollY) scrollTo(0, 0); if (w === VP.w && h === VP.h) return; const turned = VP.w && (w > h) !== (VP.w > VP.h); size(); if (turned) VP.turned(); },
+  turned() { G.cut = 1; dispatchEvent(new Event('blur')); }, // jump the camera to its new place, and let go of any held button
+  watch() { VP.check(); VP.t.forEach(clearTimeout); VP.t = [50, 150, 350, 700, 1200, 2000].map(n => setTimeout(VP.check, n)); }
+};
+function size() { const [w, h] = VP.read(), same = w === VP.w && h === VP.h; if (same && VP.q === quality) return; VP.w = w; VP.h = h; VP.q = quality; renderer.setPixelRatio(quality); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (!same) dispatchEvent(new Event('sized')); if (VP.on) render(); }
+for (const n of ['resize', 'orientationchange', 'pageshow', 'fullscreenchange', 'webkitfullscreenchange']) addEventListener(n, VP.watch); window.visualViewport?.addEventListener('resize', VP.watch); window.screen.orientation?.addEventListener?.('change', VP.watch); document.addEventListener('visibilitychange', VP.watch); if (window.ResizeObserver) new ResizeObserver(() => VP.check()).observe($('view')); size();
 
 /* ---------- fighter ---------- */
 class Fighter {
@@ -468,7 +479,7 @@ $('pname').onclick = () => { if (!G.ready || G.mode !== 'title') return; const o
 for (const o of ROSTER) o.altCol = store.get('alt.' + o.id, 0);
 $('pbtn').onclick = () => { G.paused = 1; $('pause').hidden = false; }; $('resume').onclick = () => { G.paused = 0; $('pause').hidden = true; last = 0; };
 $('snd').onclick = () => { Sound.mute(Sound.on); Settings.mark(); };
-function goFull() { try { const e = document.documentElement, f = e.requestFullscreen || e.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement || store.get('nofull', 0)) return; const p = f.call(e, { navigationUI: 'hide' }); p && p.then && p.then(() => screen_lock()).catch(() => { }); } catch (e) { } } const screen_lock = () => { try { window.screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } };
+function goFull() { try { const e = document.documentElement, f = e.requestFullscreen || e.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement || store.get('nofull', 0)) return; const p = f.call(e, { navigationUI: 'hide' }); p && p.catch && p.catch(() => { }); } catch (e) { } }
 document.addEventListener('visibilitychange', () => { if (document.hidden && ['fight', 'intro'].includes(G.mode)) $('pbtn').onclick(); });
 
 let shown = {}; const hud1 = (k, v, fn) => { if (shown[k] !== v) { shown[k] = v; fn(v); } };
@@ -529,7 +540,7 @@ function between(f, al) {
   if (G.stop > 0 && G.hurt === f && !G.calm) f.x += ((G.stop | 0) % 2 ? .011 : -.011); return o;
 }
 function advance(dt, sd, al = 1) { G.clock += sd; TIME.value = G.clock % 600; const keep = [A, D].map(f => f && between(f, al)); if (A) A.B[4].scale.setScalar(G.big ? 1.55 : 1); if (D) D.B[4].scale.setScalar(G.big ? 1.55 : 1); if (A) A.pose(Math.max(sd, 1e-5), D || A); if (D) D.pose(Math.max(sd, 1e-5), A); arena.update(sd, G.clock, renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360))); camera(dt, G.clock); [A, D].forEach((f, n) => { if (f) [f.x, f.y, f.ang, f.t] = keep[n]; }); if (D && G.mode !== 'scene') bars(); const low = A && D ? 1 - Math.min(A.hp / A.o.hp, D.hp / D.o.hp) : 0; Sound.music(G.mode === 'fight' || G.mode === 'ko' ? low : G.mode === 'title' ? -1 : 0); render(); }
-const render = () => { renderer.render(scene, cam); if (!G.lite && !G.noGlow) Shine.draw(); };
+const render = () => { renderer.render(scene, cam); if (!G.lite && !G.noGlow) Shine.draw(); }; VP.on = 1;
 // build every shader and send every picture to the graphics chip behind the loading sign, hidden things too, so nothing stutters mid-fight
 function warm() {
   const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } }); renderer.compile(scene, cam);
