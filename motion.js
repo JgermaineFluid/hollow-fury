@@ -54,6 +54,19 @@ function reactTo(m, d, dx, dy) { // which of them this blow causes. dx, dy: whic
   else if (a === 'gut') k = 'fold'; else if (a === 'ribs') k = 'ribs'; else if (a === 'chest') k = 'shove'; else k = m.launch ? 'lift' : big && (Math.abs(dx) > .3 || m.dmg >= 11) ? 'reel' : m.dmg >= 6 ? 'turn' : 'snap';
   return { k, d: side, low: d.low && d.st === 'crouch' };
 }
+/* ---- going down: the last blow decides how they fall, how they land and how they get up. turn: spun half round, so they land on their front ---- */
+const DROPS = {
+  back: { up: 'launch', dn: 'tuck', lie: 'lie' }, spin: { up: 'spinA', dn: 'spinB', lie: 'prone', front: 1, turn: 1 }, face: { up: 'spinA', dn: 'spinB', lie: 'prone', front: 1 },
+  fold: { up: 'foldA', dn: 'foldB', lie: 'lie' }, trip: { up: 'tripA', dn: 'tripB', lie: 'lie' },
+};
+const dropFor = (rx, m) => { const big = m.heavy || m.rk >= 3, k = m.trip || rx.k === 'buckle' ? 'trip' : rx.k === 'crush' || m.slam ? 'face' : big && (rx.k === 'reel' || rx.k === 'turn' || rx.k === 'cut') ? 'spin' : rx.k === 'fold' || rx.k === 'ribs' ? 'fold' : 'back'; return { ...DROPS[k], k, d: rx.d }; };
+// beaten on their feet. C: frame, pose, sharpness; thud: the frame the floor arrives
+const SLUMPS = { fold: { thud: 42 }, ribs: { thud: 31, C: [[7, 'fold', 1], [19, 'kneel', 1], [33, 'heap', 2]] }, buckle: { thud: 43, C: [[11, 'oneKnee', 1.6], [27, 'oneKnee', 1], [44, 'prone', 2]] }, crush: { thud: 17, C: [[7, 'kneel', 1.6], [18, 'prone', 2.1]] }, timber: { thud: 32, fall: 1 } };
+function timber(t, S, out) { // out cold before they fall: stiff, straight back, turning about the heels
+  const u = Math.min(1, t / 33), a = 1.5 * Math.pow(u, 2.3), w = clamp((a - 1.0) / .5, 0, 1), L = S.lie, B = S.stance; for (let i = 0; i < out.length; i++) out[i] = B[i] + (L[i] - B[i]) * Math.max(w, 0);
+  const r = .9; out[KI.pit] = -a; out[KI.cpit] = out[KI.cyaw] = 0; out[KI.yaw] = -.2 * u; out[KI.py] = Math.max(.125, r * Math.cos(a)); out[KI.pz] = -r * Math.sin(a); out[KI.hpit] = -a * .95 + .35 * (1 - w) * Math.min(1, t / 6);
+  out[KI.lx] = .26 + .14 * w; out[KI.ly] = -.42 + .36 * w; out[KI.lz] = .06; out[KI.rx] = -.28 - .14 * w; out[KI.ry] = -.42 + .36 * w; out[KI.rz] = .02; out[KI.ax] = .12; out[KI.bx] = -.13; out[KI.az] = .02; out[KI.bz] = -.06; out[KI.ay] = .08 + .02 * w; out[KI.by] = .08; out[KI.ap] = -.9 * u * u; out[KI.bp] = -.8 * u * u; return out;
+}
 const _ss = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 function reactPose(rx, c, t, stun, pw, out) { // c: the stance it starts from and comes back to
   const [a, b] = REACT[rx.k][rx.d], w1 = _ss((t + 1) / 3.5) * (1 - _ss((t - 6) / clamp(stun * .36, 6, 12))), w2 = _ss((t - 5) / 7) * (1 - _ss((t - stun * .58) / Math.max(6, stun * .42))), low = rx.low ? .6 : 1;
@@ -202,3 +215,4 @@ function showAt(list, s, out = _ck) {
 // getting up goes through the shapes a real person makes
 { const at = (n, s) => clipAt(CLIPS[n], s, POSES.stance.slice()); POSES.up1 = at('up1', 1.7); POSES.up2 = at('up1', 2.65); POSES.up3 = at('up1', 3.2); }
 CHAIN.rise = [[8, 'up1', 1], [17, 'up2', 1], [25, 'up3', 1], [34, null, 1]];
+const UPFRONT = [[10, 'push', 1], [22, 'rise', 1], [34, null, 1]]; // off the hands, a knee through, and up

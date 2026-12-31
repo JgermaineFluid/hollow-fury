@@ -27,6 +27,16 @@ const POSES = {
   stagger2: pose({ py: .82, pz: -.06, pit: .06, cpit: .2, crol: -.16, hpit: .32, hrol: -.3, lx: .18, ly: -.2, lz: .24, rx: -.22, ry: -.22, rz: .16, bz: -.32, le: .4, re: .4 }),
   launch: pose({ py: .95, pit: -.75, cpit: -.3, hpit: -1.35, yaw: -.35, cyaw: 0, lx: .34, ly: .22, lz: .2, le: .8, rx: -.36, ry: .26, rz: .12, re: .8, ax: .12, ay: .58, az: .52, ap: .5, bx: -.14, by: .34, bz: .42, bp: .5 }),
   tuck: pose({ py: .62, pit: -1.35, cpit: .12, hpit: -.95, yaw: -.3, cyaw: 0, lx: .36, ly: .1, lz: .3, le: .8, rx: -.4, ry: .1, rz: .2, re: .8, ax: .14, ay: .86, az: .55, bx: -.14, by: .6, bz: .56 }),
+  // ways to go down: going up, coming down, and how they get off the floor
+  spinA: pose({ py: .9, pit: .3, cpit: .1, crol: -.16, hpit: .1, hyaw: .5, lx: .44, ly: -.02, lz: -.06, le: .8, rx: -.46, ry: .1, rz: .06, re: .8, ax: .14, ay: .2, az: -.2, ap: .7, bx: -.16, by: .3, bz: -.42, bp: 1 }),
+  spinB: pose({ py: .56, pit: 1.02, cpit: .08, hpit: .75, hyaw: .4, lx: .3, ly: -.1, lz: .4, le: .8, rx: -.34, ry: -.04, rz: .34, re: .8, ax: .14, ay: .36, az: -.66, ap: 1.2, bx: -.16, by: .5, bz: -.66, bp: 1.3 }),
+  foldA: pose({ py: .88, pz: -.12, pit: .14, cpit: .62, hpit: .95, lx: .16, ly: -.12, lz: .46, le: .5, rx: -.18, ry: -.16, rz: .42, re: .5, ax: .13, ay: .34, az: .46, ap: -.3, bx: -.14, by: .24, bz: .36, bp: -.2 }),
+  foldB: pose({ py: .4, pz: -.1, pit: -.5, cpit: .72, hpit: .5, lx: .3, ly: -.02, lz: .36, le: .7, rx: -.32, ry: -.06, rz: .3, re: .7, ax: .15, ay: .5, az: .62, ap: -.6, bx: -.15, by: .36, bz: .58, bp: -.5 }),
+  tripA: pose({ py: .8, pz: -.06, pit: -.8, cpit: .34, hpit: -.2, lx: .46, ly: .02, lz: -.02, le: .8, rx: -.48, ry: .04, rz: -.06, re: .8, ax: .14, ay: .86, az: .6, ap: -.5, bx: -.18, by: .66, bz: .66, bp: -.4 }),
+  tripB: pose({ py: .42, pit: -1.3, cpit: .2, hpit: -.75, lx: .46, ly: -.1, lz: -.06, le: .9, rx: -.48, ry: -.08, rz: -.08, re: .9, ax: .15, ay: .84, az: .5, ap: -.6, bx: -.2, by: .62, bz: .62, bp: -.5 }),
+  push: pose({ py: .4, pz: -.06, pit: 1.0, cpit: .05, hpit: .75, lx: .22, ly: -.4, lz: .2, le: .5, rx: -.22, ry: -.4, rz: .16, re: .5, ax: .13, ay: .09, az: -.5, ap: 1.3, bx: -.14, by: .1, bz: -.28, bp: 1 }),
+  heap: pose({ py: .34, pz: -.04, pit: .85, cpit: .62, hpit: 1.35, hyaw: .4, crol: .12, lx: .06, ly: -.28, lz: .18, rx: -.1, ry: -.3, rz: .18, ax: .14, ay: .08, az: -.4, ap: 1.4, bx: -.15, by: .08, bz: -.34, bp: 1.4 }),
+  oneKnee: pose({ py: .5, pit: .18, cpit: .3, hpit: .5, crol: -.15, lx: .2, ly: -.36, lz: .26, le: .2, rx: -.24, ry: -.34, rz: .1, re: .2, ax: .16, ay: .085, az: .3, bx: -.14, by: .1, bz: -.42, bp: 1.4 }),
   lie: pose(LIE), sit: pose({ ...LIE, py: .16, pit: -.62, cpit: .45, hpit: .0, lx: .3, ly: -.16, lz: .1, rx: -.34, ry: -.32, rz: -.14, ax: .14, ay: .085, az: .52, ap: 0, bz: .4 }),
   rise: cr({ py: .45, pit: .35, lx: .12, ly: -.02, lz: .3, rx: -.2, ry: -.18, rz: .2, az: .24 }),
   kneel: pose({ py: .47, pz: -.02, pit: .05, cpit: .3, hpit: .55, hrol: .2, lx: .16, ly: -.3, lz: .2, le: .2, rx: -.2, ry: -.32, rz: .14, re: .2, ax: .1, ay: .1, az: -.42, ap: 1.4, bx: -.12, by: .1, bz: -.46, bp: 1.4 }),
@@ -138,15 +148,17 @@ const SHO = (() => {
   return { c, e1, e2, lim, DN: V(0, -1, 0), U: V(), F: V(), E: V(), W: V(), H: V(), p: V(), d: V(), o: V(), q: new THREE.Quaternion(), n: V(), iq: new THREE.Quaternion() };
 })();
 const soft = (x, m, k) => x <= m - k ? x : m - k * Math.exp(-(x - m + k) / k);
-function shoulder(B, i, s, a, n, qC, l1, l2, st, dt, w, two) {
+function shoulder(B, i, s, a, n, qC, l1, l2, st, dt, w, two, armed) {
   const { c, e1, e2, U, F, E, W, H, p, d, o, q, iq } = SHO, C = B[2].position, big = 1 + ((B.wide || 1) - 1) * .7; iq.copy(qC).invert(); const loc = (v, out) => { out.copy(v).sub(C).applyQuaternion(iq); out.x *= s; return out; };
   const A = loc(a, H).clone(); loc(B[i + 1].position, E); loc(B[i + 2].position, W); U.copy(E).sub(A).normalize(); F.copy(W).sub(E).normalize();
   // where it points, how bent, how rolled
-  let th = Math.acos(Math.max(-1, Math.min(1, U.dot(c)))), al = Math.atan2(U.dot(e2), U.dot(e1)); const bd = Math.acos(Math.max(-1, Math.min(1, U.dot(F)))); q.setFromUnitVectors(SHO.DN, U).invert(); p.copy(F).applyQuaternion(q); let ro = Math.atan2(-p.x, p.z);
+  let th = Math.acos(Math.max(-1, Math.min(1, U.dot(c)))), al = Math.atan2(U.dot(e2), U.dot(e1)); let bd = Math.acos(Math.max(-1, Math.min(1, U.dot(F)))); q.setFromUnitVectors(SHO.DN, U).invert(); p.copy(F).applyQuaternion(q); let ro = Math.atan2(-p.x, p.z);
   if (ro < -2.4) ro += 2 * Math.PI; // rolled all the way out and all the way in are the same place: read it as in
   const th1 = soft(th, SHO.lim(al), .16), ro1 = ro > 0 ? soft(ro, 1.85, .3) : -soft(-ro, 1.35, .25); let x = th1 * Math.cos(al), y = th1 * Math.sin(al), r = U.y > .8 ? ro + (ro1 - ro) * Math.max(0, (.95 - U.y) / .15) : ro1;
   if (st) { // no faster than a trained arm really goes
-    const S = st.s ||= { x, y, r, bx: x, by: y, br: r, dt: 1 / 60, on: 0 }; if (dt >= .004) { S.bx = S.x; S.by = S.y; S.br = S.r; S.dt = Math.min(dt, 1 / 24); }
+    const S = st.s ||= { x, y, r, b: bd, bx: x, by: y, br: r, bb: bd, dt: 1 / 60, on: 0, wd: [0, 0, 0], h: V(), k: 1 }; if (dt >= .004) { S.bx = S.x; S.by = S.y; S.br = S.r; S.bb = S.b; S.dt = Math.min(dt, 1 / 24);
+      let m = 0; for (let j = 0; j < 3; j++) m = Math.max(m, Math.abs(S.wd[j])); const k = Math.min(1, Math.max(.16, 1 - (m - 1.8) / 1.1)); S.k = armed ? 1 : k + (1 - k) * Math.min(1, w * 1.5); } // an arm that has already swung a third of a circle cuts the corner, it does not finish the loop
+    if (S.on && dt < .1 && S.k < 1) { x = S.bx + (x - S.bx) * S.k; y = S.by + (y - S.by) * S.k; r = S.br + (r - S.br) * S.k; bd = S.bb + (bd - S.bb) * S.k; } S.b = bd;
     const sb = Math.min(1, Math.max(0, (Math.sin(bd) - .08) / .25)); r = S.br + (r - S.br) * sb; if (S.on && dt < .1) { const mx = (23 + 10 * w) * S.dt, dx = x - S.bx, dy = y - S.by, g = Math.hypot(dx, dy); if (g > mx) { x = S.bx + dx * mx / g; y = S.by + dy * mx / g; } const mr = (22 + 16 * w) * S.dt; r = S.br + Math.max(-mr, Math.min(mr, r - S.br)); } S.on = 1; S.x = x; S.y = y; S.r = r; }
   th = Math.hypot(x, y); const k = th > 1e-5 ? Math.sin(th) / th : 1; U.copy(c).multiplyScalar(Math.cos(th)).addScaledVector(e1, x * k).addScaledVector(e2, y * k).normalize();
   q.setFromUnitVectors(SHO.DN, U); F.set(-Math.sin(r) * Math.sin(bd), -Math.cos(bd), Math.cos(r) * Math.sin(bd)).applyQuaternion(q); E.copy(A).addScaledVector(U, l1); W.copy(E).addScaledVector(F, l2);
@@ -162,6 +174,7 @@ function shoulder(B, i, s, a, n, qC, l1, l2, st, dt, w, two) {
     if (!hit) break; W.x += bx; W.y += by; W.z += bz; W.sub(E).setLength(l2).add(E);
   }
   if (st) { const S = st.s, fresh = !S.e; S.e ||= V(); S.w ||= V(); S.e0 ||= V(); S.w0 ||= V(); if (dt >= .004) { S.e0.copy(S.e); S.w0.copy(S.w); } const u = fresh || dt >= .1 ? 1 : 1 - Math.exp(-S.dt * 42); S.e.copy(S.e0).lerp(E.sub(E0), u); S.w.copy(S.w0).lerp(W.sub(W0), u); E.copy(E0).add(S.e).sub(A).setLength(l1).add(A); W.copy(W0).add(S.w).sub(E).setLength(l2).add(E); }
+  if (st && dt >= .004) { const S = st.s, h = d.copy(W).sub(A), g = S.h, f = Math.exp(-S.dt / .3), tw = (j, a0, a1, b0, b1) => { const P = Math.hypot(a0, a1), Q = Math.hypot(b0, b1); let v = 0; if (P > .15 && Q > .15) { v = Math.atan2(b1, b0) - Math.atan2(a1, a0); if (v > Math.PI) v -= 2 * Math.PI; else if (v < -Math.PI) v += 2 * Math.PI; } S.wd[j] = S.wd[j] * f + v; }; tw(0, g.y, g.z, h.y, h.z); tw(1, g.z, g.x, h.z, h.x); tw(2, g.x, g.y, h.x, h.y); g.copy(h); }
   const back = v => { v.x *= s; return v.applyQuaternion(qC).add(C); }; back(E); back(W); U.copy(E).sub(a).normalize(); F.copy(W).sub(E).normalize(); SHO.n.crossVectors(F, U); if (SHO.n.length() > .06) n.copy(SHO.n).normalize(); else n.addScaledVector(U, -n.dot(U)).normalize();
   const KU = s > 0 ? 'uaL' : 'uaR', KF = s > 0 ? 'faL' : 'faR'; frameQ(U, n, B[i].quaternion).multiply(BINDQ[KU]); B[i + 1].position.copy(E); frameQ(F, d.copy(n).addScaledVector(F, -n.dot(F)).normalize(), B[i + 1].quaternion).multiply(BINDQ[KF]); return W;
 }
@@ -192,7 +205,7 @@ function applyPose(B, p, aim, air, arm, sw, dt = 1 / 60) {
     const up = Math.min(1, Math.max(0, _A.l.copy(r).applyQuaternion(_A.iq).y + .15)); a.addScaledVector(r, ex * ex * (3 - 2 * ex) * .06); a.addScaledVector(_A.e.set(-s * .25, 1, 0).applyQuaternion(_.qC), up * .034);
     { const D = _.c.copy(T).sub(a).length(), S = .035; if (D > L - S) T.copy(a).addScaledVector(_.c.divideScalar(D), L - S * Math.exp(-(D - L + S) / S) - .003); } // arms ease into full stretch, they never lock
     const e = g(k + 'e') + (aim && aim.limb === k && aim.over ? aim.over * aim.w : 0), st = sw && (sw[i] ||= {}), nn = elbowPlane(s, a, T, _.qC, B[2].position, e, l1, l2, st, dt), pole = _.c.crossVectors(nn, _A.p.copy(T).sub(a).normalize());
-    let W = bend(B, i, i + 1, a, T, l1, l2, pole, 'ua' + c, 'fa' + c); B[i + 2].position.copy(W); if (!B.free) { B.first = first; W = shoulder(B, i, s, a, _.n, _.qC, l1, l2, st, dt, aim && aim.limb === k ? aim.w : 0, arm && arm.two && arm.tw > 0); } first = 0;
+    let W = bend(B, i, i + 1, a, T, l1, l2, pole, 'ua' + c, 'fa' + c); B[i + 2].position.copy(W); if (!B.free) { B.first = first; W = shoulder(B, i, s, a, _.n, _.qC, l1, l2, st, dt, aim && aim.limb === k ? aim.w : 0, arm && arm.two && arm.tw > 0, arm && (arm.hand === k || arm.two && arm.tw > 0)); } first = 0;
     const ax = _.p.copy(W).sub(B[i + 1].position).normalize(), tw = g(k + 't') * -s;
     B[i + 2].position.copy(W); B[i + 2].quaternion.copy(_.q.setFromAxisAngle(ax, tw)).multiply(B[i + 1].quaternion);
     B[i + 1].quaternion.premultiply(_.q.setFromAxisAngle(ax, tw * .45));

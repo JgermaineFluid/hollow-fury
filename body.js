@@ -157,28 +157,29 @@ function weights(x, y, z, SI, SW) {
 }
 
 /* ---------- the body: a real human shape per fighter, sculpted and baked by tools/body1-3.py ---------- */
-function bodyParts(id) {
+const finish = it => { let e; while (!(e = it.next()).done); return e.value; }; // run a build that knows how to pause straight through
+function* bodySteps(id) { // yields now and then, so a fighter can be prepared a little at a time behind the menu
   const e = BODIES[id], p = Float32Array.from(unpack(e.p, Int16Array), v => v / 16000), nr = Float32Array.from(unpack(e.nr, Int8Array), v => v / 127), uv = Float32Array.from(unpack(e.u, Uint16Array), v => v / 65535), si = Uint16Array.from(unpack(e.si, Uint8Array)), sw = Float32Array.from(unpack(e.sw, Uint8Array), v => v / 255), I = unpack(e.i, Uint16Array), n = p.length / 3;
   const at = { position: new THREE.BufferAttribute(p, 3), normal: new THREE.BufferAttribute(nr, 3), uv: new THREE.BufferAttribute(uv, 2), color: new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3), skinIndex: new THREE.BufferAttribute(si, 4), skinWeight: new THREE.BufferAttribute(sw, 4) };
   const part = L => { const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(L); return g; }, body = [], hand = []; for (let i = 0; i < I.length; i += 3) { if (Math.min(p[I[i] * 3 + 1], p[I[i + 1] * 3 + 1], p[I[i + 2] * 3 + 1]) > 1.512) continue; (i < e.nb ? body : hand).push(I[i], I[i + 1], I[i + 2]); }
   // distance to the skin on a grid, so clothes and armour can be grown off it
   const f = new Field([-.76, -.03, -.24], [.76, 1.66, .27], .0112), R = .05, { lo, h, F } = f, [nx, ny, nz] = f.n, best = new Float32Array(F.length).fill(9), near = new Int32Array(F.length).fill(-1);
-  for (let v = 0; v < n; v++) { const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2], i0 = Math.max(0, Math.ceil((x - R - lo[0]) / h)), i1 = Math.min(nx - 1, Math.floor((x + R - lo[0]) / h)), j0 = Math.max(0, Math.ceil((y - R - lo[1]) / h)), j1 = Math.min(ny - 1, Math.floor((y + R - lo[1]) / h)), k0 = Math.max(0, Math.ceil((z - R - lo[2]) / h)), k1 = Math.min(nz - 1, Math.floor((z + R - lo[2]) / h));
+  yield; for (let v = 0; v < n; v++) { if (!(v % 700)) yield; const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2], i0 = Math.max(0, Math.ceil((x - R - lo[0]) / h)), i1 = Math.min(nx - 1, Math.floor((x + R - lo[0]) / h)), j0 = Math.max(0, Math.ceil((y - R - lo[1]) / h)), j1 = Math.min(ny - 1, Math.floor((y + R - lo[1]) / h)), k0 = Math.max(0, Math.ceil((z - R - lo[2]) / h)), k1 = Math.min(nz - 1, Math.floor((z + R - lo[2]) / h));
     for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) { const dy = lo[1] + j * h - y, dz = lo[2] + k * h - z, r2 = dy * dy + dz * dz; if (r2 > R * R) continue; let q = i0 + nx * (j + ny * k); for (let i = i0; i <= i1; i++, q++) { const dx = lo[0] + i * h - x, d = dx * dx + r2; if (d < best[q]) { best[q] = d; near[q] = v; } } } }
   // then the true distance to the triangles round that nearest point; points sharing a place (texture seams) count as one
-  const same = new Int32Array(n), key = new Map(); for (let v = 0; v < n; v++) { const k = Math.round(p[v * 3] * 8000) + ',' + Math.round(p[v * 3 + 1] * 8000) + ',' + Math.round(p[v * 3 + 2] * 8000); if (!key.has(k)) key.set(k, v); same[v] = key.get(k); }
-  const ring = Array.from({ length: n }, () => []); for (let t = 0; t < I.length; t += 3) for (let c = 0; c < 3; c++) ring[same[I[t + c]]].push(t);
-  for (let q = 0; q < F.length; q++) { const v = near[q]; if (v < 0) continue; const x = lo[0] + (q % nx) * h, y = lo[1] + ((q / nx | 0) % ny) * h, z = lo[2] + (q / (nx * ny) | 0) * h; let m = 9, s = 1;
+  yield; const same = new Int32Array(n), key = new Map(); for (let v = 0; v < n; v++) { const k = Math.round(p[v * 3] * 8000) + ',' + Math.round(p[v * 3 + 1] * 8000) + ',' + Math.round(p[v * 3 + 2] * 8000); if (!key.has(k)) key.set(k, v); same[v] = key.get(k); }
+  yield; const ring = Array.from({ length: n }, () => []); for (let t = 0; t < I.length; t += 3) for (let c = 0; c < 3; c++) ring[same[I[t + c]]].push(t);
+  for (let q = 0, w = 0; q < F.length; q++) { const v = near[q]; if (v < 0) continue; if (!(++w % 9000)) yield; const x = lo[0] + (q % nx) * h, y = lo[1] + ((q / nx | 0) % ny) * h, z = lo[2] + (q / (nx * ny) | 0) * h; let m = 9, s = 1;
     for (const t of ring[same[v]]) { const A = I[t] * 3, B = I[t + 1] * 3, C = I[t + 2] * 3, ux = p[B] - p[A], uy = p[B + 1] - p[A + 1], uz = p[B + 2] - p[A + 2], vx = p[C] - p[A], vy = p[C + 1] - p[A + 1], vz = p[C + 2] - p[A + 2], wx = x - p[A], wy = y - p[A + 1], wz = z - p[A + 2];
       const d1 = ux * wx + uy * wy + uz * wz, d2 = vx * wx + vy * wy + vz * wz, d00 = ux * ux + uy * uy + uz * uz, d01 = ux * vx + uy * vy + uz * vz, d11 = vx * vx + vy * vy + vz * vz, den = d00 * d11 - d01 * d01; let b1 = den > 1e-14 ? (d11 * d1 - d01 * d2) / den : 0, b2 = den > 1e-14 ? (d00 * d2 - d01 * d1) / den : 0;
       if (b1 < 0 || b2 < 0 || b1 + b2 > 1) { let bd = 9, r1 = 0, r2 = 0; const tr = (g1, g2) => { const ex = wx - g1 * ux - g2 * vx, ey = wy - g1 * uy - g2 * vy, ez = wz - g1 * uz - g2 * vz, d = ex * ex + ey * ey + ez * ez; if (d < bd) { bd = d; r1 = g1; r2 = g2; } }, cl = k => k < 0 ? 0 : k > 1 ? 1 : k; tr(cl(d1 / (d00 || 1)), 0); tr(0, cl(d2 / (d11 || 1))); const e2 = cl((d2 - d1 + d00 - d01) / ((d00 - 2 * d01 + d11) || 1)); tr(1 - e2, e2); b1 = r1; b2 = r2; }
       const ex = wx - b1 * ux - b2 * vx, ey = wy - b1 * uy - b2 * vy, ez = wz - b1 * uz - b2 * vz, d = ex * ex + ey * ey + ez * ez; if (d < m) { m = d; const b0 = 1 - b1 - b2; s = ex * (nr[A] * b0 + nr[B] * b1 + nr[C] * b2) + ey * (nr[A + 1] * b0 + nr[B + 1] * b1 + nr[C + 1] * b2) + ez * (nr[A + 2] * b0 + nr[B + 2] * b1 + nr[C + 2] * b2); } }
     best[q] = m; F[q] = (s < 0 ? -1 : 1) * Math.sqrt(m); }
-  const far = .0004, open = new Uint8Array(F.length), st = new Int32Array(F.length); let top = 0; const go = q => { if (!open[q] && best[q] > far) { open[q] = 1; st[top++] = q; } }; const J = Math.ceil((1.5 - lo[1]) / h); go(0); for (let j = J; j < ny; j++) go(j * nx); // flood in from outside. The neck is open at the top, so up there each layer floods flat and nothing leaks down inside
+  yield; const far = .0004, open = new Uint8Array(F.length), st = new Int32Array(F.length); let top = 0; const go = q => { if (!open[q] && best[q] > far) { open[q] = 1; st[top++] = q; } }; const J = Math.ceil((1.5 - lo[1]) / h); go(0); for (let j = J; j < ny; j++) go(j * nx); // flood in from outside. The neck is open at the top, so up there each layer floods flat and nothing leaks down inside
   while (top) { const q = st[--top], x = q % nx, y = (q / nx | 0) % ny, z = q / (nx * ny) | 0; if (x) go(q - 1); if (x < nx - 1) go(q + 1); if (y && y < J) go(q - nx); if (y < J - 1) go(q + nx); if (z) go(q - nx * ny); if (z < nz - 1) go(q + nx * ny); }
   for (let q = 0; q < F.length; q++) if (near[q] < 0) F[q] = open[q] ? .08 : -.05; else if (open[q]) F[q] = Math.abs(F[q]);
-  const soft = (A, N) => { let S = A; for (let r = 0; r < N; r++) for (const e of [1, nx, nx * ny]) { const T = new Float32Array(S); for (let q = e; q < S.length - e; q++) if (S[q] < .07) T[q] = (S[q - e] + 2 * S[q] + S[q + e]) / 4; S = T; } return S; };
-  f.F = soft(F, 1); f.S = soft(f.F, 5); // cloth lies on the muscle; plate only follows the big shapes
+  yield; const soft = (A, N) => { let S = A; for (let r = 0; r < N; r++) for (const e of [1, nx, nx * ny]) { const T = new Float32Array(S); for (let q = e; q < S.length - e; q++) if (S[q] < .07) T[q] = (S[q - e] + 2 * S[q] + S[q + e]) / 4; S = T; } return S; };
+  f.F = soft(F, 1); yield; f.S = soft(f.F, 2); yield; f.S = soft(f.S, 3); yield; // cloth lies on the muscle; plate only follows the big shapes
   f.near = near; f.p = p; f.crotch = .852; f.si = si; f.sw = sw;
   f.lim = new Uint8Array(n); f.of = [[], [], [], [], []]; for (let v = 0; v < n; v++) { const w = [0, 0, 0]; let side = 0; for (let q = 0; q < 4; q++) { const b = si[v * 4 + q], k = sw[v * 4 + q]; w[b >= 11 ? 1 : b >= 5 ? 2 : 0] += k; if (b >= 5) side += (b < 8 || b > 10 && b < 14 ? 1 : -1) * k; } const s = side > 0 ? 0 : 1; f.lim[v] = w[2] > .5 ? 3 + s : p[v * 3 + 1] < .87 ? 1 + s : 0; f.of[f.lim[v]].push(v); }
   return { body: part(body), hand: part(hand), field: f };
@@ -317,10 +318,12 @@ sk=mix(sk,uSkin*clamp(dot(sk,vec3(.9,1.5,1.2)),.12,1.7),uDye);${o.flesh ? 'flesh
 /* ---------- assemble ---------- */
 const geoCache = {};
 const baseCache = {}; // the bare fighter is built once; every outfit is cut from it
-function base(id) {
-  id = SRC[id] || id;   if (baseCache[id]) return baseCache[id]; SKIN = null; const g = {}, bp = bodyParts(id), f = SKIN = bp.field; g.field = f; g.body = bp.body; g.hand = bp.hand;
-  g.realHead = realPart(id, 'head', f); g.eyes = realPart(id, 'eyes'); g.cards = realPart(id, 'hair'); g.beard = realPart(id, 'beard'); SKIN = null; return baseCache[id] = g;
+function* baseSteps(id) {
+  id = SRC[id] || id; if (baseCache[id]) return baseCache[id]; const g = {}, bp = yield* bodySteps(id), f = bp.field; g.field = f; g.body = bp.body; g.hand = bp.hand;
+  for (const [k, n, w] of [['realHead', 'head', f], ['eyes', 'eyes'], ['cards', 'hair'], ['beard', 'beard']]) { yield; fitTo(id); SKIN = f; g[k] = realPart(id, n, w); SKIN = null; } return baseCache[id] ||= g;
 }
+const artPre = {}, base = id => { const g = finish(baseSteps(id)); return g; };
+function* geoSteps(id) { yield* baseSteps(id); yield; if (ARTWEAR[id] && !geoCache[id] && !artPre[id]) artPre[id] = artGeo(ART[id].wear); }
 const cutFrom = g => { const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(g.index); return n; }, wearOf = o => o.look ? kitted(o, o.look.wear(o)) : OUTFIT[o.id](o);
 // an unlockable outfit wears the boots, gauntlets and belt modelled in Blender for its fighter, dyed to match, in place of the plain ones
 const KITMAT = { leather: 1, metal: 1, iron: 1, gold: 1, lacquer: 1, cloth: 1, chrome: 1 };
@@ -332,9 +335,9 @@ function kitted(o, w) {
 }
 function buildGeos(o) {
   const key = o.id + (o.look ? ':' + o.look.id : ''); if (geoCache[key]) { const g = geoCache[key]; delete geoCache[key]; return geoCache[key] = g; }
-  const b = base(o.id), f = b.field, g = { ...b, body: cutFrom(b.body) }; delete g.field; SKIN = f;
-  { const old = Object.keys(geoCache); if (old.length > 7) { const q = geoCache[old[0]]; q.wear.forEach(w => w.dispose()); q.art?.dispose(); q.kits?.forEach(k => k.dispose()); delete geoCache[old[0]]; } } // keep the last few outfits ready, let the rest go
-  FACE = g.realHead; const wear = wearOf(o); if (wear.art) { g.art = artGeo(ART[wear.art].wear); artCut(wear.art, g); } g.wear = wear.fit.map(w => w.rig ? rigGeo(w) : w.face ? faceGeo(g.realHead, w) : w.make ? shapeGeo(w, f) : shellGeo(f, w)); hideUnder(g.body, wear.fit.filter(w => !w.face && !w.rig)); bury(g.wear, wear.fit);
+  const b = base(o.id); fitTo(o.id); const f = b.field, g = { ...b, body: cutFrom(b.body) }; delete g.field; SKIN = f;
+  { const old = Object.keys(geoCache); if (old.length > 11) { const q = geoCache[old[0]]; q.wear.forEach(w => w.dispose()); q.art?.dispose(); q.kits?.forEach(k => k.dispose()); delete geoCache[old[0]]; } } // keep the last few outfits ready, let the rest go
+  FACE = g.realHead; const wear = wearOf(o); if (wear.art) { g.art = !o.look && artPre[wear.art] || artGeo(ART[wear.art].wear); if (!o.look) delete artPre[wear.art]; artCut(wear.art, g); } g.wear = wear.fit.map(w => w.rig ? rigGeo(w) : w.face ? faceGeo(g.realHead, w) : w.make ? shapeGeo(w, f) : shellGeo(f, w)); hideUnder(g.body, wear.fit.filter(w => !w.face && !w.rig)); bury(g.wear, wear.fit);
   if (wear.kits?.length) g.kits = wear.kits.map(k => artGeo(ART[o.id].wear, [k.cat]));
   if (wear.band) g.band = bandGeo([g.realHead, g.cards], wear.band);
   SKIN = null;

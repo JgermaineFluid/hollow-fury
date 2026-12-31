@@ -53,12 +53,13 @@ function buildStages(scene, renderer, lights, blob) {
 
   /* reflections on skin and steel come from the stage itself */
   const es = new THREE.Scene(), sky = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide })), pan = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry([3, 1.6, 1.6][i], [2, 4, 4][i]), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); m.position.set([-4, 7, -8][i], [7, 3, 2.5][i], [6, -6, -5][i]); m.lookAt(0, 0, 0); es.add(m); return m; }); es.add(sky); sky.scale.x = -1; const pm = new THREE.PMREMGenerator(renderer);
-  const pic = (src, srgb) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const x = new THREE.Texture(i); x.minFilter = THREE.LinearMipmapLinearFilter; x.anisotropy = 4; if (srgb) x.encoding = THREE.sRGBEncoding; x.needsUpdate = true; ok(x); }; i.onerror = no; i.src = src; });
+  const pic = (src, srgb) => new Promise((ok, no) => { const i = new Image(); i.onload = async () => { await i.decode?.().catch(() => { }); const x = new THREE.Texture(i); x.minFilter = THREE.LinearMipmapLinearFilter; x.anisotropy = 4; if (srgb) x.encoding = THREE.sRGBEncoding; x.needsUpdate = true; ok(x); }; i.onerror = no; i.src = src; });
   const file = id => STG[id] ? Promise.resolve() : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'stages/' + id + '.js'; e.onload = ok; e.onerror = no; document.head.append(e); });
   let cur = null, env = null, want = null, dark = false, wait = {};
   const relight = () => { const s = STAGES[cur]; if (!s) return; const n = dark ? .84 : 1; key.color.set(s.key[0]); key.intensity = s.key[1] * n; rim.color.set(s.rim[0]); rim.intensity = s.rim[1]; rim.position.set(s.rim[2], s.rim[3], s.rim[4]); rim2.color.set(s.rim2[0]); rim2.intensity = s.rim2[1]; hemi.color.set(s.hemi[0]); hemi.groundColor.set(s.hemi[1]); hemi.intensity = s.hemi[2] * n; tint.value.set(dark ? 0xc9c5e6 : 0xffffff); };
   return {
     get id() { return cur; }, get s() { return STAGES[cur]; }, get off() { const k = STAGES[cur]?.key; return k ? [k[2], k[3], k[4]] : [-3.2, 6.2, 5.2]; },
+    peek(id) { return file(id).catch(() => { }); }, // fetched early, shown later
     async set(id) {
       want = id; if (cur === id) return; try { await file(id); const g = STG[id], [f, m, n, fl, e] = await Promise.all([pic(g.far), pic(g.mid), pic(g.near), pic(g.floor), pic(g.env, true)]); const drop = l => l.forEach(x => x.dispose()); if (want !== id) return drop([f, m, n, fl, e]);
         const old = [U.far.value, U.mid.value, U.near.value, U.flr.value].filter(x => x.image instanceof Image); fl.wrapS = fl.wrapT = THREE.MirroredRepeatWrapping; fl.anisotropy = 8; U.far.value = f; U.mid.value = m; U.near.value = n; U.flr.value = fl; for (const [k, l] of [['mid', mid], ['near', near]]) l.material.uniforms.map = U[k]; drop(old);
