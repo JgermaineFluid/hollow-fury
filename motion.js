@@ -125,7 +125,7 @@ const CHAIN = { rise: [[9, 'sit', 1], [21, 'rise', 1], [34, null, 1]], crumple: 
 /* ---- whole recorded performances: celebrations, getting up, standing easy ---- */
 const _cl = POSES.stance.slice();
 function clipAt(C, s, out = _cl) { // s seconds in; the four nearest pictures are joined by a smooth curve
-  const N = C.d.length / C.n, n = C.n, u = C.loop ? ((s * C.hz) % n + n) % n : clamp(s * C.hz, 0, n - 1), i = u | 0, f = u - i, D = C.d, w = k => (C.loop ? ((i + k) % n + n) % n : clamp(i + k, 0, n - 1)) * N, a = w(-1), b = w(0), c = w(1), d = w(2);
+  const N = C.d.length / C.n, n = C.n, u = C.loop ? ((s * C.hz) % n + n) % n : Math.max(0, Math.min(s * C.hz, n - 1)), i = u | 0, f = u - i, D = C.d, w = k => (C.loop ? ((i + k) % n + n) % n : Math.max(0, Math.min(i + k, n - 1))) * N, a = w(-1), b = w(0), c = w(1), d = w(2);
   for (let j = 0; j < N; j++) { const p = D[a + j], q = D[b + j], r = D[c + j], t = D[d + j]; out[j] = (q + .5 * f * (r - p + f * (2 * p - 5 * q + 4 * r - t + f * (3 * (q - r) + t - p)))) / 400; } return out;
 }
 
