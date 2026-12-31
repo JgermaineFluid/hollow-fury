@@ -20,7 +20,7 @@ const Career = {
     $('grade').textContent = grade; $('grade').dataset.g = grade; this.bar(id); $('mgain').textContent = '+' + this.gain + ' mastery';
     if (now > was) { const c = COLOURS.find(c => c[1] === now); toast(TITLES[now], c ? c[0] + ' colours unlocked for ' + A.o.name : A.o.name + ' reached mastery ' + (now + 1)); Sound.play('st_secret', .8); }
     $('chal').replaceChildren(...this.chal.map(c => { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = this.text(c); b.textContent = c.have >= c.n ? 'Done' : c.have + '/' + c.n; if (c.have >= c.n) li.className = 'got'; li.append(a, b); return li; }));
-    Closet.pay(win, grade, this.tasks); this.why(win); return win ? null : m.gassed > 1 ? 'You ran out of wind. Three or four hits, then guard while it refills.' : !m.punish && !m.counter ? 'Block first, then swing while they are still recovering.' : !m.throw ? 'If they keep blocking, press punch and kick together to throw them.' : null;
+    Closet.pay(win, grade, this.tasks); this.why(win); return win ? null : m.gassed > 1 ? 'You ran out of wind. Three or four hits, then guard while it refills.' : !m.punish && !m.counter ? 'Block first, then swing while they are still recovering.' : !m.throw ? 'If they keep blocking, hold toward them and tap Block to throw them.' : null;
   },
   why(win) { // say what went wrong in this fight, and where to practise it
     const s = G.sore || {}, g = this.m.gassed || 0, L = win ? [] : [['throw', 1.5, n => `They threw you ${n} times. Tap Punch the moment they grab you.`, 5], ['swing', 1, n => `${n} of your swings missed or were blocked, and they hit back. Stop after a blocked hit and guard.`, 2], ['counter', 1, n => `You swung into ${n} of their attacks. Guard first, then hit back.`, 2], ['low', 1.2, n => `${n} low hits got under your guard. Hold Down and Block for those.`, 1]].map(([k, w, t, l]) => [(s[k] || 0) * w, t(s[k] || 0), l, s[k] || 0]).filter(x => x[3] > 1); if (!win && g > 1) L.push([g * 1.6, 'You ran out of wind ' + g + ' times. Three or four hits, then guard while the blue bar refills.', 0]);
@@ -38,14 +38,17 @@ const LESSONS = [
   ['Guard', 'Hold Block while they swing.', 3, 'guard', c => c.swing(['k', 3], 80)],
   ['Punish', 'Block the big swing, then hit them before they recover.', 2, 'punish', c => c.swing(['bk', 3], 100)],
   ['Perfect block', 'Tap Block at the very last moment. It staggers them.', 1, 'perfect', c => c.swing(['bk', 3], 100)],
-  ['Throw', 'They are only blocking. Get close, press Punch and Kick together.', 2, 'throw', c => c.guard()],
+  ['Throw', 'They are only blocking. Get close, hold toward them and tap Block.', 2, 'throw', c => c.guard()],
   ['Escape a throw', 'The moment they grab you, tap Punch or Kick.', 1, 'escape', c => c.grab()],
   ['Air combo', 'Duck + Punch to launch. Hold Jump, then tap Punch three times.', 1, 'air', c => c.stand()],
   ['Special move', '', 2, 'special', c => c.stand()],
   ['Amplify', 'Land a special, then tap Block as it connects. Costs some meter.', 1, 'amplify', c => { c.foe.meter = 60; c.stand(); }],
   ['Breaker', 'While you are being hit, press toward them and Block. Costs half your meter.', 1, 'breaker', c => { c.foe.meter = 60; c.combo(); }],
   ['Fury', 'Your meter is full. Tap the Fury button above Punch and Kick.', 1, 'fury', c => { if (c.foe.fury < 0 && c.foe.st !== 'atk') c.foe.meter = 100; c.stand(); }],
-  ['Surge', 'Land a hit, then tap toward them twice, fast. You rush in and the combo keeps going.', 2, 'surge', c => { c.foe.meter = Math.max(c.foe.meter, 60); c.stand(); }]
+  ['Surge', 'Land a hit, then tap toward them twice, fast. You rush in and the combo keeps going.', 2, 'surge', c => { c.foe.meter = Math.max(c.foe.meter, 60); c.stand(); }],
+  ['Weapon cuts', 'Press Jump and Punch at the same moment, one thumb each. Jump and Kick is the heavy cut.', 3, 'blade', c => c.stand()],
+  ['Running start', 'Tap toward them twice, then Punch or Kick while you are still running.', 2, 'rush', c => { if (!far(c.me, c.foe, 1.5)) c.i[c.me.f > 0 ? 'l' : 'r'] = 1; }],
+  ['Weapon combo', 'Punch, Punch, then Jump + Punch, then Jump + Kick. A quick tap of Jump just before the strike works too.', 2, 'armed', c => c.stand()]
 ];
 class Coach {
   constructor() { Coach.now = this; this.i = NOPAD(); this.q = []; this.t = 0; this.rest = 0; this.k = store.get('les', 0) % LESSONS.length; this.dmg = .5; this.show(); }

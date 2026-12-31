@@ -51,7 +51,7 @@ Market.GOALS.push(['surge', 'Surge through a combo # times', [5, 25, 100], [200,
 }
 /* ---- Surge: a clean hit can be cancelled into a run, once a combo, for a third of the meter ---- */
 Fighter.prototype.surge = function (foe, m, r) {
-  if (this.hitDone !== 'hit' || this.fury >= 0 || this.gassed || this.surged || m.air || m.rk > 4 || m.grab || this.y > 0 || r < m.s + 2 || this.meter < 30 || foe.hp <= 0 || G.mode !== 'fight' || !this.motion('ff', 12)) return false;
+  if (this.hitDone !== 'hit' || this.fury >= 0 || this.gassed || this.surged || m.air || m.rk > 4 || m.grab || this.y > 0 || r < m.s + 2 || this.meter < 30 || foe.hp <= 0 || G.mode !== 'fight' || !this.motion('ff', 12, 15)) return false;
   this.his = []; this.meter -= 30; this.surged = 1; this.set('idle'); this.f = Math.sign(foe.x - this.x) || this.f; this.dash = 15; this.tapD = 1; this.str = []; this.rush = 16;
   if (foe.st === 'hit') { foe.stun = Math.max(foe.stun, foe.t + 26); foe.vx *= .3; } else if (foe.st === 'launch') { foe.vy = Math.max(foe.vy, 3.4); foe.vx *= .3; foe.juggle = Math.min(foe.juggle, 3); } this.comboT = Math.max(this.comboT, 40);
   const k = this.blow?.fx || this.look?.aura || 'fire'; arena.blast(V(this.x, .8, 0), k, 24, .8); arena.ring(V(this.x, 1, 0), AURA[k][7], 1.1); G.stop = 5; G.slow = .55; G.slowT = 12; Sound.play('dash', .8) || Sound.whoosh(2); buzz(18); call(this, 'Surge'); if (!this.cpu) tally('surge'); return true;
