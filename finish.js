@@ -38,7 +38,7 @@ const swarm = (n, parts, c, x, y, o = {}) => Array.from({ length: n }, (_, i) =>
 const leaveAll = (L, up = 4) => L.forEach((g, i) => FX.to(g, { x: g.position.x + rnd(5, -5), y: 4 + up * rnd(1, .4), z: rnd(1, -3) }, 50, i % 8));
 const hits = (o, ids) => { let t = 1; for (const [id, w] of ids) { o[t] = (a, d) => a.attack(id); t += w; } return t; };
 const act = (ids, rest) => { const o = {}, t = hits(o, ids); for (const k in rest) o[t + +k] = rest[k]; return o; };
-const calmBow = a => { a.set('bow'); a.armT = 0; }, proud = a => { a.set('win'); a.armT = 60; }, chestOf = d => V(d.x, d.y + 1.1, 0);
+const calmBow = a => { a.set('bow'); a.armT = 0; }, proud = a => { if (a.st !== 'win') { a.set('win'); a.armT = 60; } }, chestOf = d => V(d.x, d.y + 1.1, 0);
 
 Object.assign(FIN, {
   knell: ['For Whom', act([['ham1', 40]], { 0: (a, d) => { still(d); G.zoom = 0; const b = FX.prop(bellHead(5.6, 0), 0xa87a34, { x: d.x, y: 5 }, { m: 1, r: .32 }); a.x = d.x - a.f * 1.5; FX.b = b; FX.slam(b, d.x, .02, 20); }, 24: (a, d) => FX.hide(d), 40: a => a.attack('ham1'), 53: (a, d) => { Sound.bell(); Sound.clang(); arena.ring(V(d.x, 1, .6), 0xffd890, 1.4); G.shake = .8; }, 78: a => a.attack('ham2'), 91: (a, d) => { Sound.bell(); Sound.clang(); arena.ring(V(d.x, 1, .6), 0xffd890, 1.7); G.shake = 1; }, 116: a => a.attack('ham3'), 135: (a, d) => { Sound.bell(3); arena.ring(V(d.x, 1, .6), 0xffd890, 2.4); G.shake = 1; G.stop = 12; }, 160: (a, d) => { FX.to(FX.b, { y: 6 }, 40); FX.hide(d, false); still(d); a.set('bow'); } })],

@@ -10,6 +10,7 @@ const Guide = {
     const amp = SPECIAL[id].slice(0, 5).find(([, , m]) => { const v = MOVES[m]; return !v.proj && !v.pull && !v.grab && !v.counter; }) || SPECIAL[id][0], secret = SPECIAL[id][5], found = FOUND.secret[id + ':' + secret[2]];
     return [
       [{ h: 'Punches and kicks' }, chain('Punches', 'p'), chain('Kicks', 'k'), chain('Forward punches', 'fp'), chain('Forward kicks', 'fk'), chain('Back punches', 'bp'), chain('Back kicks', 'bk'),
+      { h: 'Charge it up' }, { n: 'Charged punch', d: 'Tap and keep holding. A full charge breaks a guard. Block or step back to cancel.', s: ['p'], hold: 1, holdN: 78, chg: 'p', gap: 1.7 }, { n: 'Charged kick', d: 'Slow, but it hits like a truck. Being hit while charging hurts more.', s: ['k'], hold: 1, holdN: 78, chg: 'k', gap: 1.7 },
       { h: 'High and low' }, { n: 'Uppercut', d: 'Launches them. Keep hitting while they are in the air.', s: ['dp'], str: 'upper' }, { n: 'Sweep', d: 'Takes the legs. Beats a standing guard.', s: ['dk'], str: 'sweep' }, { n: 'Jump attack', d: 'Must be blocked standing up.', s: ['uf', 'k'], wait: [15], air: 'airK', gap: 1.9 },
       { h: 'Moving' }, { n: 'Dash', d: 'Tap the same way twice. Works backward too.', s: ['f', 'f'], motion: 1, gap: 2.6, act: 'dash' }],
       [{ h: o.wname }, chain('Quick cuts', 'wp', 'Fast weapon hits. Hold Block, then punch.'), { n: 'Heavy cut', d: 'Slow and strong. Good at the end of a combo.', s: ['bk'], str: K.wk[0] }, { n: 'Diving cut', d: 'Weapon strike from the air.', s: ['uf', 'bp'], wait: [15], air: 'airW', gap: 1.8 },
@@ -20,7 +21,7 @@ const Guide = {
       [{ h: 'Guarding' }, { n: 'Block', d: 'Hold it. Stops high and middle attacks.', s: ['b'], hold: 1, foe: 'swing', key: 'guard' }, { n: 'Low block', d: 'Stops sweeps. Jump attacks go over it.', s: ['db'], hold: 1, foe: 'low', key: 'guard' }, { n: 'Perfect block', d: 'Tap Block at the very last moment. They stagger.', s: ['b'], just: 1, foe: 'swing', key: 'perfect' }, { n: 'Punish', d: 'Block the big swing, then hit back before they recover.', s: ['b', 'p', 'p', 'k'], punish: 1, foe: 'swing', key: 'punish' },
       { h: 'Grabs' }, { n: 'Throw', d: 'Up close. Goes straight through a guard.', s: ['pk'], foe: 'guard', gap: .9, key: 'throw' }, { n: 'Escape a throw', d: 'Tap Punch or Kick the moment they grab you.', s: ['p'], foe: 'grab', esc: 1, key: 'escape' },
       { h: 'Getting out' }, { n: 'Breaker', d: 'While being hit, press toward them and Block. Costs half your meter.', s: ['fb'], foe: 'combo', brk: 1, meter: 60, key: 'breaker' }],
-      [{ h: 'When told to finish it' }, { n: (OUTFIN[Closet.look(id)?.id] || FIN[id])[0], d: 'Stand close. Down, down, Punch.' + (Closet.look(id) ? ' This one comes with the outfit.' : ' Every outfit has its own.'), s: ['d', 'd', 'p'], motion: 1, fin: OUTFIN[Closet.look(id)?.id] || FIN[id], key: 'fin' }, FOUND.secret.cast ? { n: 'Cast In Iron', d: 'Back, forward, down, Kick.', s: ['b', 'f', 'd', 'k'], motion: 1, fin: CAST, back: 1, key: 'fin', sec: 1 } : { n: 'Another way', d: 'There is a second finisher. The iron remembers it.', lock: 1 }]
+      [{ h: 'When told to finish it' }, ...finsOf(id, Closet.look(id)).map((F, i) => ({ n: F[0], d: (i ? 'Stand close. ' : 'Stand close, or tap its name on screen. ') + FINKEYS[i][3] + (i ? '' : Closet.look(id) ? ' This one comes with the outfit.' : ' Every outfit has its own.'), s: FINKEYS[i][2], motion: 1, fin: F, key: 'fin' })), FOUND.secret.cast ? { n: 'Cast In Iron', d: 'Back, forward, down, Kick.', s: ['b', 'f', 'd', 'k'], motion: 1, fin: CAST, back: 1, key: 'fin', sec: 1 } : { n: 'Another way', d: 'There is a fourth finisher. The iron remembers it.', lock: 1 }]
     ];
   },
   /* ---- drawing buttons: the same pictures as the ones under your thumbs ---- */
@@ -56,6 +57,7 @@ const Guide = {
 };
 // has the player just done what this row describes?
 function landed(m, a) {
+  if (m.chg) return a.st === 'atk' && !!a.mv.chg && a.mv.id[1] === m.chg && a.hitDone === 'hit';
   if (m.named) return a.hitDone === 'hit' && a.combo >= a.str.length && COMBO[a.o.id][a.str.join('>')] === m.named; const cn = m.mv && MOVES[m.mv].counter; if (cn) return a.st === 'atk' && a.mv.id === cn[2] && a.hitDone === 'hit'; if (m.mv) return a.st === 'atk' && a.mv.id === m.mv && (a.hitDone === 'hit' || (a.mv.proj || a.mv.counter) && a.t > a.mv.s + 6);
   if (m.str) return a.combo >= (m.min || 1) && a.str.join('>') === m.str && a.hitDone === 'hit'; if (m.air) return a.st === 'atk' && a.mv.id === m.air && a.hitDone === 'hit'; if (m.act === 'dash') return a.dash > 6 && a.tapD > 0; return false;
 }
@@ -78,7 +80,7 @@ class Demo {
     if (this.held) { this.press(this.held); if (m.punish && n === 1 && D.st === 'atk' && D.t > D.mv.s + D.mv.a) this.hold = 1; if (--this.hold > 0) return i; this.held = null; this.wait = this.next; return i; }
     if (n >= S.length) { if (!this.done) { this.done = 1; Guide.light(99, 1); } return i; }
     const go = (h, w) => { this.held = S[n]; this.hold = h; this.next = w; this.k++; Guide.light(n); this.press(S[n]); }, D0 = D.st === 'atk' ? D.mv : null;
-    if (m.just) { if (D0 && D.t >= D0.s - 5) go(8, 30); return i; } if (m.hold) { go(76, 20); return i; } if (m.esc) { if (A.st === 'held' && A.t > 5) go(3, 40); return i; } if (m.brk) { if (A.st === 'hit' && D.combo >= 2) go(4, 40); return i; }
+    if (m.just) { if (D0 && D.t >= D0.s - 5) go(8, 30); return i; } if (m.hold) { go(m.holdN || 76, 20); return i; } if (m.esc) { if (A.st === 'held' && A.t > 5) go(3, 40); return i; } if (m.brk) { if (A.st === 'hit' && D.combo >= 2) go(4, 40); return i; }
     if (m.punish) { if (n === 0) { go(140, 0); return i; } if (n === 1 && !(D.st === 'atk' && D.t > D.mv.s + D.mv.a + 1 && A.free())) return i; go(2, 7); return i; }
     if (m.mv && MOVES[m.mv].counter && !this.ok) { if (n === 0 && !(D0 && D.t < 4)) return i; }
     if (m.airc) { if (n === 1) { if (A.hitDone === 'hit') go(8, 5); return i; } if (n > 1) { go(3, 9); return i; } go(3, 0); return i; }

@@ -62,30 +62,45 @@ function sampleChain(keys, t, start, end, out) {
 
 /* ---- every channel is on a spring, so nothing starts or stops dead ---- */
 const SPRING = PK.map(k => { const [hz, z] = /^(px|py|pz)$/.test(k) ? [8.5, .8] : /^(yaw|pit|rol)$/.test(k) ? [9, .72] : k[0] === 'c' ? [9, .62] : k[0] === 'h' ? [6.5, .5] : /^[lr]/.test(k) ? [12, .7] : /^w/.test(k) ? [13, .75] : [15, 1]; return [hz * 6.28319, z]; });
+/* ---- momentum: when a hand or foot is suddenly wanted somewhere else, it keeps the speed it had and the difference fades out ---- */
+class Carry {
+  constructor() { this.x = V(); this.v = V(); this.y = V(); this.u = V(); this.w = V(); this.n = 0; }
+  // p: where the limb is wanted. Returns where a limb with mass would be: it matches exactly until the change asked of it is too sudden, then it curves in. snap: the most its speed can change each second
+  run(p, dt, snap = 430) {
+    if (dt < .004) return this.n > 1 ? p.add(this.y).sub(this.x) : p; const h = Math.min(dt, 1 / 24), { x, v, y, u, w } = this;
+    if (this.n < 2 || x.distanceTo(p) > 1.5) { v.copy(p).sub(x).divideScalar(h); if (this.n < 1 || v.length() > 30) v.set(0, 0, 0); this.n = Math.min(2, this.n + 1); x.copy(p); y.copy(p); u.copy(v); return p; }
+    const off = x.distanceTo(y), g = off < .008 ? 1 : .42; v.copy(p).sub(x).divideScalar(h); w.copy(x).sub(y).multiplyScalar(g / h).add(v).sub(u).clampLength(0, snap * h); u.add(w); y.addScaledVector(u, h); x.copy(p); w.copy(y).sub(p); if (w.length() > .45) y.copy(p).add(w.setLength(.45)); return p.copy(y);
+  }
+  flip() { this.n = 0; }
+}
+const _cw = V();
 class Motion {
-  constructor(p, f) { this.x = [...enc(p)]; this.v = this.x.map(() => 0); this.last = this.x.slice(); this.sw = {}; this.f = f; this.feet = [{ on: 0 }, { on: 0 }]; }
+  constructor(p, f) { this.x = [...enc(p)]; this.v = this.x.map(() => 0); this.last = this.x.slice(); this.sw = {}; this.f = f; this.feet = [{ on: 0 }, { on: 0 }]; this.carry = [new Carry(), new Carry()]; this.wt = 0; }
   turn(a) { const m = mirror(a.slice(0, NP)); m.push(a[NP + 1], a[NP]); return m; }
   follow(q, f, dt, jolt) {
-    if (f !== this.f) { this.x = this.turn(this.x); this.v = this.turn(this.v); this.last = this.turn(this.last); this.f = f; this.feet[0].on = this.feet[1].on = 0; const o = this.sw; this.sw = { 5: o[8], 8: o[5] }; for (const i of [5, 8]) { const w = this.sw[i]; if (w?.n) { w.n.y *= -1; w.n.z *= -1; w.h && (w.h.x *= -1); } } }
+    if (f !== this.f) { this.x = this.turn(this.x); this.v = this.turn(this.v); this.last = this.turn(this.last); this.f = f; this.feet[0].on = this.feet[1].on = 0; const o = this.sw; this.sw = { 5: o[8], 8: o[5] }; for (const i of [5, 8]) this.sw[i]?.c?.flip(); for (const c of this.carry) c.flip(); for (const i of [5, 8]) { const w = this.sw[i]; if (w?.n) { w.n.y *= -1; w.n.z *= -1; w.h && (w.h.x *= -1); } } }
     const { x, v, last } = this, e = enc(q, _ed);
     for (let i = 0; i < e.length; i++) { const [w, z] = SPRING[i] || SPRING[KI.lx], tv = (e[i] - last[i]) / dt; last[i] = e[i]; const goal = e[i] + tv * 1.5 * z / w; v[i] = (v[i] + dt * w * w * (goal - x[i])) / (1 + 2 * z * w * dt + w * w * dt * dt); x[i] += v[i] * dt; e[i] = x[i]; }
     if (jolt) for (const k in jolt) e[KI[k]] += jolt[k]; dec(e, q);
   }
   // feet stay where they were put; when the body has moved too far from one, that foot takes a step
   plant(F, q, dt, ok) {
-    const s = F.o.scale, f = F.f, mv = Math.abs(F.vx) > .25;
-    for (let n = 0; n < 2; n++) {
+    const s = F.o.scale, f = F.f, mv = Math.abs(F.vx) > .25, M = F.st === 'atk' ? F.mv : null, L = M && F.t < M.s + M.a + 4 && (M.limb === 'a' || M.limb === 'b' || M.pt === 'knee') ? (M.limb === 'a') === f > 0 ? 0 : 1 : -1; // the kicking foot leaves the floor as soon as the kick starts
+    for (const n of F.vx * f < -.2 ? [1, 0] : [0, 1]) { // going forward the front foot leads, going back the rear foot does
       const k = n ? 'b' : 'a', X = KI[k + 'x'], Y = KI[k + 'y'], Z = KI[k + 'z'], P = KI[k + 'p'], t = this.feet[n], o = this.feet[1 - n];
-      if (!ok || q[Y] > .17) { t.on = 0; continue; }
+      if (!ok || q[Y] > .17 || n === L) { t.on = 0; continue; }
       const wx = F.x + f * q[Z] * s, wz = -f * q[X] * s; if (!t.on) { t.on = 1; t.u = 1; t.x = wx; t.z = wz; continue; }
       const d = Math.hypot(wx - t.x, wz - t.z); if (d > .75) { t.x = wx; t.z = wz; t.u = 1; }
       if (t.u >= 1 && d > (mv ? .15 : .055) && (o.u >= 1 || !o.on || d > .33)) { t.u = 0; t.fx = t.x; t.fz = t.z; t.h = Math.min(.085, .03 + d * .22); }
       let lift = 0; if (t.u < 1) { t.u = Math.min(1, t.u + dt / (mv ? .125 : .15)); const e = t.u * t.u * (3 - 2 * t.u); t.x = t.fx + (wx + clamp(F.vx, -3, 3) * .07 - t.fx) * e; t.z = t.fz + (wz - t.fz) * e; lift = Math.sin(t.u * Math.PI) * t.h; }
       q[Z] = f * (t.x - F.x) / s; q[X] = -f * t.z / s; q[Y] += lift; q[P] += lift * 3.2;
     }
+    // weight rolls onto the foot that stays down
+    { const [a, b] = this.feet, w = ok ? (a.on && a.u < 1 ? Math.sin(a.u * Math.PI) : 0) - (b.on && b.u < 1 ? Math.sin(b.u * Math.PI) : 0) : 0; this.wt += (w - this.wt) * (1 - Math.exp(-dt * 16)); q[KI.rol] -= f * this.wt * .045; q[KI.px] -= f * this.wt * .018; q[KI.crol] += f * this.wt * .03; q[KI.py] -= Math.abs(this.wt) * .012; }
+    this.carry.forEach((c, n) => { const X = KI[n ? 'bx' : 'ax']; _cw.set(F.x + f * q[X + 2] * s, F.y + q[X + 1] * s, -f * q[X] * s); if (F.ang || F.st === 'launch') { c.flip(); return; } c.run(_cw, dt, M ? 620 : 420); q[X + 2] = f * (_cw.x - F.x) / s; q[X + 1] = Math.max((_cw.y - F.y) / s, .06); q[X] = -f * _cw.z / s; });
   }
 }
-const PLANTED = new Set(['idle', 'crouch', 'block', 'guard', 'hit', 'stagger', 'atk', 'daze', 'taunt', 'win', 'bow']);
+const PLANTED = new Set(['idle', 'crouch', 'block', 'guard', 'hit', 'stagger', 'atk', 'daze', 'taunt', 'win', 'bow', 'charge']);
 
 /* ---- a body with no guard: arms and legs become weights on strings. They trail a launch, swing through a flip and slap the floor ---- */
 class Limp {
@@ -106,3 +121,35 @@ class Limp {
 const _lm = new THREE.Matrix4(), _l1 = V(), _l2 = V(), _l3 = V();
 // falls and get-ups are one movement passing through these shapes
 const CHAIN = { rise: [[9, 'sit', 1], [21, 'rise', 1], [34, null, 1]], crumple: [[9, 'fold', 1], [24, 'kneel', 1], [43, 'prone', 2.1]] };
+
+/* ---- whole recorded performances: celebrations, getting up, standing easy ---- */
+const _cl = POSES.stance.slice();
+function clipAt(C, s, out = _cl) { // s seconds in; the four nearest pictures are joined by a smooth curve
+  const N = C.d.length / C.n, n = C.n, u = C.loop ? ((s * C.hz) % n + n) % n : clamp(s * C.hz, 0, n - 1), i = u | 0, f = u - i, D = C.d, w = k => (C.loop ? ((i + k) % n + n) % n : clamp(i + k, 0, n - 1)) * N, a = w(-1), b = w(0), c = w(1), d = w(2);
+  for (let j = 0; j < N; j++) { const p = D[a + j], q = D[b + j], r = D[c + j], t = D[d + j]; out[j] = (q + .5 * f * (r - p + f * (2 * p - 5 * q + 4 * r - t + f * (3 * (q - r) + t - p)))) / 400; } return out;
+}
+
+// how each fighter wins: [recording, start second, end second, weapon direction]. The last one runs on until the scene ends
+const UP = [.12, .95, .12], LOW = [.25, -.75, .55];
+const WINS = {
+  ronin: [[['rest4', 0, .7], ['bow', 0, 2.6], ['cross']], [['rest4', 0, .8], ['raise', 0, 2.5, UP], ['rest1']]],
+  voss: [[['neck', 0, 1.9], ['enough', 0, 2.2], ['rest1']], [['rest1', 0, .8], ['laugh', 0, 2.8], ['cross']]],
+  okoro: [[['rest1', 0, .6], ['raise', 0, 2.6, UP], ['strong']], [['strong', 0, 2.4], ['flex', 0, 4], ['rest1']]],
+  sol: [[['joy', 0, 3.6], ['curtsy', 0, 2.2], ['rest3']], [['wave', 0, 2], ['laugh2', 0, 2.2], ['hips']]],
+  dolan: [[['rest1', 0, .5], ['flex', 0, 4.2], ['laugh', 0, 2.8], ['rest1']], [['arms', 0, 4.2], ['strong']]],
+  smelter: [[['neck', 0, 1.9], ['strong', 0, 3.4], ['cross']], [['rest1', 0, .7], ['flex', 1.4, 4.3], ['strong']]],
+  yrsa: [[['rest4', 0, .6], ['raise', 0, 2.7, UP], ['hips', .8, 3.8], ['rest3']], [['arms', .4, 4], ['cross']]],
+  knell: [[['rest4', 0, .8], ['fly', .2, 4], ['bow', 0, 2.6], ['rest4']], [['clap', 0, 3.4], ['cross']]],
+  nine: [[['neck', 0, 1.8], ['wave', 0, 2], ['rest3']], [['curtsy', 0, 2.2], ['hips', .8, 3.8], ['rest3']]],
+  foreman: [[['rest1', 0, .5], ['clap', 0, 3.5], ['cross']], [['enough', 0, 2.2], ['laugh', 0, 2.8], ['strong']]]
+}, WINARM = [['rest1', 0, .35, LOW], ['raise', .1, 2.7, UP], ['rest1', 0, 0, LOW]], TAUNTS = { ronin: ['enough', .3], voss: ['laugh', .3], okoro: ['flex', .3], sol: ['joy', .25], dolan: ['flex', 1.5], smelter: ['arms', .5], yrsa: ['hips', 0], knell: ['clap', .3], nine: ['wave', 0], foreman: ['clap', .4] };
+const _ck = POSES.stance.slice(), mixP = (a, b, u, out) => { for (let i = 0; i < out.length; i++) out[i] = a[i] + (b[i] - a[i]) * u; return out; };
+// the recording that should be on screen s seconds into a list, and how long it has been on
+function showAt(list, s, out = _ck) {
+  let i = 0, at = 0; while (i < list.length - 1 && s >= at + list[i][2] - list[i][1]) { at += list[i][2] - list[i][1]; i++; } let [n, from = 0, , w] = list[i], C = CLIPS[n], on = s - at, u = from + on;
+  const L = C.n / C.hz; if (!C.loop && u > L - .1 && i === list.length - 1) { C = CLIPS.rest1; on = u - L + .1; u = on; w = null; } // whatever the last one is, it ends standing easy, still breathing
+  clipAt(C, u, out); if (w) { out[KI.wx] = w[0]; out[KI.wy] = w[1]; out[KI.wz] = w[2]; out[KI.ww] = 1; } else out[KI.ww] = 0; return on;
+}
+// getting up goes through the shapes a real person makes
+{ const at = (n, s) => clipAt(CLIPS[n], s, POSES.stance.slice()); POSES.up1 = at('up1', 1.7); POSES.up2 = at('up1', 2.65); POSES.up3 = at('up1', 3.2); }
+CHAIN.rise = [[8, 'up1', 1], [17, 'up2', 1], [25, 'up3', 1], [34, null, 1]];

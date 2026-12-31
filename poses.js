@@ -134,7 +134,7 @@ function applyPose(B, p, aim, air, arm, sw, dt = 1 / 60) {
     if (gripT) T.lerp(gripT, arm.tw);
     T.y = Math.max(T.y, .05);
     const l1 = LEN['ua' + c], l2 = LEN['fa' + c], L = l1 + l2; _A.iq.copy(_.qC).invert();
-    { const l = _.c.copy(T).sub(B[2].position).applyQuaternion(_A.iq); clearBody(l, .055 + ((B.wide || 1) - 1) * .16); T.copy(l.applyQuaternion(_.qC)).add(B[2].position); }
+    { const l = _.c.copy(T).sub(B[2].position).applyQuaternion(_A.iq); clearBody(l, .055 + ((B.wide || 1) - 1) * .16); const S = sw && (sw[i] ||= {}); if (S) { (S.c ||= new Carry()).run(l, dt, aim && aim.limb === k ? 700 : 480); clearBody(l, -.03 + ((B.wide || 1) - 1) * .16); } T.copy(l.applyQuaternion(_.qC)).add(B[2].position); }
     const r = _.c.copy(T).sub(a), D0 = r.length(), ex = Math.min(Math.max((D0 - .4) / .18, 0), 1); r.normalize(); // the shoulder blade goes with the arm
     const up = Math.min(1, Math.max(0, _A.l.copy(r).applyQuaternion(_A.iq).y + .15)); a.addScaledVector(r, ex * ex * (3 - 2 * ex) * .06); a.addScaledVector(_A.e.set(-s * .25, 1, 0).applyQuaternion(_.qC), up * .034);
     { const D = _.c.copy(T).sub(a).length(), S = .035; if (D > L - S) T.copy(a).addScaledVector(_.c.divideScalar(D), L - S * Math.exp(-(D - L + S) / S) - .003); } // arms ease into full stretch, they never lock

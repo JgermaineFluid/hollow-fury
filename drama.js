@@ -13,7 +13,7 @@ const Drama = {
   },
   after(c) {
     if (!this.on) return; c.st++; const key = c.sc[c.t] !== undefined, late = c.t > c.last * .52, big = !c.kill && ((late && G.stop >= 8 && !c.s0) || c.t === c.last);
-    if (big) { c.kill = c.t; this.kill(c); } else if (key && c.t - c.cut > 38 && !c.kill) this.to(c, this.shots[c.n++ % 6]); if (c.kill && c.t === c.last + 34) { this.to(c, 'hero'); if (!['bow', 'atk', 'win'].includes(c.a.st)) { c.a.set('win'); c.a.armT = 60; } } if (c.t === c.last + 62) { this.slash(c.name, 0, 1); Sound.play('st_win', .8); G.shake = .5; }
+    if (big) { c.kill = c.t; this.kill(c); } else if (key && c.t - c.cut > 38 && !c.kill) this.to(c, this.shots[c.n++ % 6]); if (c.kill && !c.hero && (c.t >= c.last + 34 || (!c.d.g.visible && c.t >= c.kill + 62))) { c.hero = 1; this.to(c, 'hero'); if (!['bow', 'atk', 'win'].includes(c.a.st)) { c.a.set('win'); c.a.armT = 60; } } if (c.t === c.last + 62) { this.slash(c.name, 0, 1); Sound.play('st_win', .8); G.shake = .5; }
   },
   to(c, k) { c.shot = k; c.cut = c.t; c.st = 0; G.cut = 1; },
   kill(c) { // the one hit everybody remembers
@@ -21,11 +21,11 @@ const Drama = {
     if (!G.calm) { document.body.classList.add('impact'); setTimeout(() => document.body.classList.remove('impact'), 90); }
   },
   camera() {
-    const c = G.cine; if (!c?.shot || !this.on) return false; const a = c.a, d = c.d, port = cam.aspect < .8, K = port ? 1.55 : 1, mid = (a.x + d.x) / 2, sep = Math.min(4, Math.abs(a.x - d.x)), u = Math.min(1, c.pre > 0 ? (54 - c.pre) / 54 : c.st / 150), h = a.o.scale, up = clamp(d.y, 0, 2.4), f = a.f; let k = c.shot;
+    const c = G.cine; if (!c?.shot || !this.on) return false; const a = c.a, d = c.d, port = cam.aspect < .8, K = port ? 1.55 : 1, mid = (a.x + d.x) / 2, sep = Math.min(4, Math.abs(a.x - d.x)), u = Math.min(1, c.pre > 0 ? (54 - c.pre) / 54 : c.st / 150), h = a.o.scale, up = clamp(d.y, 0, 2.4), f = a.f; let k = c.shot; if (c.wide) { if (c.t < c.wide && !c.kill) { tl.set(mid + f * .35, 1.55, 0); tp.set(mid + f * (.9 - u * .8), .8, 5.9 * K); return true; } c.wide = 0; G.cut = 1; }
     if (k === 'eyes') { tl.set(a.x, 1.66 * h - (port ? .1 : .06), 0); tp.set(a.x + f * (.5 - u * .15), 1.62 * h, (1.35 - u * .3) * (port ? 1.25 : 1)); }
     else if (k === 'low') { tl.set(mid, 1.25 + up * .5, 0); tp.set(mid - f * (1.3 - u * .7), .34, (3.7 + sep * .3 - u * .3) * K); }
     else if (k === 'over') { tl.set(d.x, 1.15 + up * .6, 0); tp.set(a.x - f * .3, 1.95, (3.3 - u * .3) * K); }
-    else if (k === 'face') { tl.set(d.x, 1.3 + up * .7, 0); tp.set(d.x - f * (.5 + u * .3), 1.25 + up * .4, (3.0 - u * .3) * K); }
+    else if (k === 'face') { tl.set(d.x, 1.3 + up * .7, 0); tp.set(d.x - f * (.25 + u * .2), 1.25 + up * .4, (3.0 - u * .3) * K); }
     else if (k === 'orbit') { const g = f * (-.45 + u * .85); tl.set(mid, 1.15 + up * .5, 0); tp.set(mid + sin(g) * 4.1, 1.1, Math.cos(g) * 4.1 * K); }
     else if (k === 'high') { tl.set(mid, .85 + up * .5, 0); tp.set(mid + f * .8, 3.5 - u * .6, (3.7 - u * .2) * K); }
     else if (k === 'crash') { tl.set(d.x - f * .15, 1.05 + up * .7, 0); tp.set(d.x - f * (.9 - u * .5), .55 + u * .5, (3.0 + u * 1.1) * K); }
