@@ -326,9 +326,9 @@ const cutFrom = g => { const n = new THREE.BufferGeometry(); for (const k in g.a
 const KITMAT = { leather: 1, metal: 1, iron: 1, gold: 1, lacquer: 1, cloth: 1, chrome: 1 };
 function kitted(o, w) {
   const cats = ART[o.id]?.wear.cats; if (!cats || w.art) return w; const kits = [], fit = w.fit.filter(g => {
-    if (!g.kit || !cats[g.kit] || !KITMAT[g.mat] || g.glow || g.keep) return true; const metal = g.mat !== 'leather' && g.mat !== 'cloth', c = new THREE.Color(g.col), dark = c.clone().multiplyScalar(.45);
+    if (!g.kit || !cats[g.kit] || ARTWEAR[o.id].own?.includes(g.kit) || !KITMAT[g.mat] || g.glow || g.keep) return true; const metal = g.mat !== 'leather' && g.mat !== 'cloth', c = new THREE.Color(g.col), dark = c.clone().multiplyScalar(.45);
     if (!kits.some(k => k.cat === g.kit)) kits.push({ cat: g.kit, tint: { lo: metal ? '#' + dark.getHexString() : g.col, me: metal ? g.col : g.trim || '#9a948a', dull: 0 } }); return false; });
-  return { ...w, fit, kits };
+  if (w.hair && cats.hair) kits.push({ cat: 'hair', tint: w.hair === 1 ? null : { lo: w.hair, me: w.hair, mix: .9 } }); return { ...w, fit, kits };
 }
 function buildGeos(o) {
   const key = o.id + (o.look ? ':' + o.look.id : ''); if (geoCache[key]) { const g = geoCache[key]; delete geoCache[key]; return geoCache[key] = g; }

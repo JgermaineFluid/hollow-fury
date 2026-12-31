@@ -1,5 +1,5 @@
 // Big art and sound are kept after the first visit; game code is fetched fresh when there is a connection.
-const V = 'pit-c33f12c29b', BIG = /\/(heads|bodies|art|stages|voice)\/|\/sfx\.js|cdn\.jsdelivr\.net|fonts\.g/;
+const V = 'pit-9e84253d5d', BIG = /\/(heads|bodies|art|stages|voice)\/|\/sfx\.js|cdn\.jsdelivr\.net|fonts\.g/;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('pit-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
