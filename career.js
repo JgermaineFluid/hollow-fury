@@ -44,7 +44,8 @@ const LESSONS = [
   ['Special move', '', 2, 'special', c => c.stand()],
   ['Amplify', 'Land a special, then tap Block as it connects. Costs some meter.', 1, 'amplify', c => { c.foe.meter = 60; c.stand(); }],
   ['Breaker', 'While you are being hit, press toward them and Block. Costs half your meter.', 1, 'breaker', c => { c.foe.meter = 60; c.combo(); }],
-  ['Fury', 'Your meter is full. Tap the Fury button above Punch and Kick.', 1, 'fury', c => { if (c.foe.fury < 0 && c.foe.st !== 'atk') c.foe.meter = 100; c.stand(); }]
+  ['Fury', 'Your meter is full. Tap the Fury button above Punch and Kick.', 1, 'fury', c => { if (c.foe.fury < 0 && c.foe.st !== 'atk') c.foe.meter = 100; c.stand(); }],
+  ['Surge', 'Land a hit, then tap toward them twice, fast. You rush in and the combo keeps going.', 2, 'surge', c => { c.foe.meter = Math.max(c.foe.meter, 60); c.stand(); }]
 ];
 class Coach {
   constructor() { Coach.now = this; this.i = NOPAD(); this.q = []; this.t = 0; this.rest = 0; this.k = store.get('les', 0) % LESSONS.length; this.dmg = .5; this.show(); }

@@ -26,8 +26,8 @@ Object.assign(PATS, {
 });
 // Thirty-five unlockable outfits, five for each fighter. Looks only: an outfit never changes how a fighter hits, moves or lasts.
 const pauldron = (mat, col, trim, x = {}) => shell('arms', mat, col, RG.arm(-.09, x.b || .19, x.side || 0), x.t || ((X, y) => (x.k || .024) + .012 * saw(along(X, y) * (x.n || 14))), { trim, ...x });
-const bracer = (mat, col, trim, x = {}) => shell('arms', mat, col, RG.arm(x.a || .31, .54, x.side || 0), x.t || ((X, y) => .012 + .006 * saw(along(X, y) * 14)), { trim, hide: 1, ...x });
-const greave = (mat, col, trim, x = {}) => shell('foot', mat, col, x.full ? RG.y(-.03, x.h || .47) : RG.and(RG.y(.1, x.h || .47), (X, y, z) => -.02 - z), x.t || ((X, y, z) => .014 + .006 * mx(0, 1 - abs(abs(X) - .12) * 40)), { trim, ...x });
+const bracer = (mat, col, trim, x = {}) => shell('arms', mat, col, RG.arm(x.a || .31, .54, x.side || 0), x.t || ((X, y) => .012 + .006 * saw(along(X, y) * 14)), { trim, hide: 1, kit: 'arms', ...x });
+const greave = (mat, col, trim, x = {}) => shell('foot', mat, col, x.full ? RG.y(-.03, x.h || .47) : RG.and(RG.y(.1, x.h || .47), (X, y, z) => -.02 - z), x.t || ((X, y, z) => .014 + .006 * mx(0, 1 - abs(abs(X) - .12) * 40)), { trim, kit: 'boots', ...x });
 const chest = (mat, col, trim, x = {}) => shell('top', mat, col, RG.and(RG.torso(x.lo || 1.08, x.hi || 1.5, x.sl ?? .02), x.r || (() => -9)), x.t || ((X, y, z) => .02 + (z > 0 ? .006 * mx(0, 1 - abs(X) * 30) : 0)), (({ lo, hi, r, t, sl, ...q }) => ({ trim, soft: 1, hide: 1, ...q }))(x));
 const spikesOn = (s, n, len, r, make = spike, back = 0) => Array.from({ length: n }, (_, i) => { const a = (i / mx(1, n - 1) - .5) * 1.7, q = SH(s), b = [q[0] + s * .03, q[1] + .025, q[2] + sin(a) * .06]; return on(sBone(s, 0), make(b, [b[0] + s * len * .5, b[1] + len * .85 * Math.cos(a * .6), b[2] + sin(a) * len * .55 - back], r)); });
 const eyesRig = (mat, col, make, x) => rig(4, mat, col, make, x);

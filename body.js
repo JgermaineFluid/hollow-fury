@@ -290,15 +290,15 @@ function realPart(id, name, field) {
 }
 const realTex = {}; function rtex(id, k, srgb) { id = SRC[id] || id; const n = id + k; if (realTex[n]) return realTex[n]; const t = new THREE.TextureLoader().load(HEADS[id].tex[k]); if (srgb) t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return realTex[n] = t; }
 function realHeadMaterial(o, hurt) {
-  const m = new THREE.MeshStandardMaterial({ map: rtex(o.id, 'map', 1), normalMap: rtex(o.id, 'nrm'), roughnessMap: rtex(o.id, 'rgh'), roughness: 1, vertexColors: true, normalScale: new THREE.Vector2(1.1, -1.1), envMapIntensity: .85 }), key = 'real3' + (o.flesh || ''); const u = { uTm: TIME, uG: { value: new THREE.Color(o.fleshGlow || '#000').multiplyScalar(o.fleshPower || 1.6) }, uDye: { value: o.dye || (o.flesh ? .75 : 0) }, uHurt: hurt, uSkin: col(o.skin), uHair: col(o.hair), uCap: { value: o.cap ?? .88 }, uPaint: { value: o.paint || 0 }, uIce: ICE };
+  const m = new THREE.MeshStandardMaterial({ map: rtex(o.id, 'map', 1), normalMap: rtex(o.id, 'nrm'), roughnessMap: rtex(o.id, 'rgh'), roughness: 1, vertexColors: true, normalScale: new THREE.Vector2(1.1, -1.1), envMapIntensity: .85 }), key = 'real4' + (o.flesh || ''); const u = { uTm: TIME, uG: { value: new THREE.Color(o.fleshGlow || '#000').multiplyScalar(o.fleshPower || 1.6) }, uDye: { value: o.dye || (o.flesh ? .75 : 0) }, uHurt: hurt, uSkin: col(o.skin), uHair: col(o.hair), uCap: { value: o.cap ?? .88 }, uBrow: { value: HEADS[SRC[o.id] || o.id].brow ? 0 : 1 }, uPaint: { value: o.paint || 0 }, uIce: ICE };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL_NOISE + 'uniform float uIce;uniform float uHurt,uCap,uPaint;uniform vec3 uSkin,uHair;uniform float uDye;float hcap=0.,hot=0.;vec3 gGl=vec3(0.);' + fleshFn(o)).replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL_NOISE + 'uniform float uIce;uniform float uHurt,uCap,uPaint,uBrow;uniform vec3 uSkin,uHair;uniform float uDye;float hcap=0.,hot=0.;vec3 gGl=vec3(0.);' + fleshFn(o)).replace('#include <map_fragment>', `#include <map_fragment>
  float lo=n3(vB*9.),y=vB.y,z=vB.z,fine=n3(vB*380.);vec3 sk=diffuseColor.rgb;float nk=smoothstep(1.575,1.52,y);
 sk=mix(sk,uSkin*clamp(dot(sk,vec3(.9,1.5,1.2)),.12,1.7),uDye);${o.flesh ? 'flesh(sk,vB,gGl);' : ''}
  vec3 bs=uSkin*(.86+.2*lo+.08*n3(vB*46.));bs=mix(bs,bs*vec3(1.12,.8,.74),smoothstep(.5,.8,n3(vB*17.+4.))*.35);${o.flesh ? 'flesh(bs,vB,gGl);' : ''}sk=mix(sk,bs,nk);if(y<1.503+.022*n3(vB*160.))discard;
  float x=abs(vB.x),hl=mix(1.69,1.806,smoothstep(-.04,.075,z));hl=mix(hl,1.735,smoothstep(.055,.066,x)*step(z,.05));hcap=smoothstep(hl-.012,hl+.014,y+.008*fine);hcap*=uCap;sk=mix(sk,uHair*(.6+.7*fine),hcap);
- float th=n3(vec3(vB.x*900.+y*500.,y*260.,1.));float bw=min(sg(vec2(x,y),vec2(.0145,1.7395),vec2(.037,1.7475)),sg(vec2(x,y),vec2(.037,1.7475),vec2(.059,1.7405)));float bt=mix(.0062,.0024,smoothstep(.02,.06,x));sk=mix(sk,uHair*.8,.8*step(.06,z)*smoothstep(bt,bt*.35,bw+.0028*th));
+ float th=n3(vec3(vB.x*900.+y*500.,y*260.,1.));float bw=min(sg(vec2(x,y),vec2(.0145,1.7395),vec2(.037,1.7475)),sg(vec2(x,y),vec2(.037,1.7475),vec2(.059,1.7405)));float bt=mix(.0062,.0024,smoothstep(.02,.06,x));sk=mix(sk,uHair*.8,.8*uBrow*step(.06,z)*smoothstep(bt,bt*.35,bw+.0028*th));
  if(uPaint>.5){float wp=0.;vec3 pc=vec3(.75,.7,.6);float gr=n3(vB*150.);if(uPaint>5.5){wp=smoothstep(.0,.004,.0115-abs(y-1.7335-.004*sin(vB.x*90.)))*step(x,.08)+(1.-smoothstep(.0025,.0045,abs(vB.x+.036)))*step(1.655,y)*step(y,1.785)+(1.-smoothstep(.002,.004,abs(vB.x+.047)))*step(1.665,y)*step(y,1.77);pc=vec3(.03,.16,.3);}else if(uPaint>4.5){wp=smoothstep(.02,.011,length(vec2((x-.034)*.6,y-1.731)));pc=vec3(.025,.012,.012);}else if(uPaint<1.5){wp=smoothstep(.0125,.009,abs(y-1.7345))*step(x,.075);pc=vec3(.2,.012,.01);}else if(uPaint<2.5){wp=(1.-smoothstep(.0028,.004,abs(x-.047+(y-1.7)*.25)))*step(y,1.71)*step(1.665,y)+(1.-smoothstep(.0028,.004,abs(x-.058+(y-1.7)*.25)))*step(y,1.708)*step(1.675,y)+(1.-smoothstep(.004,.005,x))*step(1.752,y)*step(y,1.795);pc=vec3(.82,.55,.12);}else if(uPaint<3.5){wp=step(1.7345-.0,y+.006*sin(vB.x*160.))*step(y,1.7485)*step(x,.07)*.0+smoothstep(.018,.012,length(vec2((x-.033)*.62,y-1.733)));wp+=(1.-smoothstep(.003,.0045,abs(vB.x-.036)))*step(1.665,y)*step(y,1.73);pc=vec3(.02);}else{wp=0.;pc=vec3(.03,.02,.015);float cr=abs(n3(vB*38.)-.5)*2.;hot=smoothstep(.1,.0,cr)*smoothstep(.45,.7,n3(vB*13.+3.));}sk=mix(sk,pc,clamp(wp,0.,1.)*step(.03,z)*(.62+.35*step(.35,gr)));}
  float br=smoothstep(.03,.008,length(vec2(vB.x-.04,y-1.69)))*1.1+smoothstep(.028,.006,length(vec2(vB.x+.045,y-1.675)))*.8+smoothstep(.02,.004,length(vec2(vB.x+.02,y-1.635)))*.7;br*=step(.04,z);
  sk=mix(sk,sk*vec3(.78,.34,.4),clamp(br*uHurt*(.6+.7*lo),0.,.85));
@@ -321,12 +321,21 @@ function base(id) {
   id = SRC[id] || id;   if (baseCache[id]) return baseCache[id]; SKIN = null; const g = {}, bp = bodyParts(id), f = SKIN = bp.field; g.field = f; g.body = bp.body; g.hand = bp.hand;
   g.realHead = realPart(id, 'head', f); g.eyes = realPart(id, 'eyes'); g.cards = realPart(id, 'hair'); g.beard = realPart(id, 'beard'); SKIN = null; return baseCache[id] = g;
 }
-const cutFrom = g => { const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(g.index); return n; }, wearOf = o => o.look ? o.look.wear(o) : OUTFIT[o.id](o);
+const cutFrom = g => { const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(g.index); return n; }, wearOf = o => o.look ? kitted(o, o.look.wear(o)) : OUTFIT[o.id](o);
+// an unlockable outfit wears the boots, gauntlets and belt modelled in Blender for its fighter, dyed to match, in place of the plain ones
+const KITMAT = { leather: 1, metal: 1, iron: 1, gold: 1, lacquer: 1, cloth: 1, chrome: 1 };
+function kitted(o, w) {
+  const cats = ART[o.id]?.wear.cats; if (!cats || w.art) return w; const kits = [], fit = w.fit.filter(g => {
+    if (!g.kit || !cats[g.kit] || !KITMAT[g.mat] || g.glow || g.keep) return true; const metal = g.mat !== 'leather' && g.mat !== 'cloth', c = new THREE.Color(g.col), dark = c.clone().multiplyScalar(.45);
+    if (!kits.some(k => k.cat === g.kit)) kits.push({ cat: g.kit, tint: { lo: metal ? '#' + dark.getHexString() : g.col, me: metal ? g.col : g.trim || '#9a948a', dull: 0 } }); return false; });
+  return { ...w, fit, kits };
+}
 function buildGeos(o) {
   const key = o.id + (o.look ? ':' + o.look.id : ''); if (geoCache[key]) { const g = geoCache[key]; delete geoCache[key]; return geoCache[key] = g; }
   const b = base(o.id), f = b.field, g = { ...b, body: cutFrom(b.body) }; delete g.field; SKIN = f;
-  { const old = Object.keys(geoCache); if (old.length > 7) { const q = geoCache[old[0]]; q.wear.forEach(w => w.dispose()); q.art?.dispose(); delete geoCache[old[0]]; } } // keep the last few outfits ready, let the rest go
+  { const old = Object.keys(geoCache); if (old.length > 7) { const q = geoCache[old[0]]; q.wear.forEach(w => w.dispose()); q.art?.dispose(); q.kits?.forEach(k => k.dispose()); delete geoCache[old[0]]; } } // keep the last few outfits ready, let the rest go
   FACE = g.realHead; const wear = wearOf(o); if (wear.art) { g.art = artGeo(ART[wear.art].wear); artCut(wear.art, g); } g.wear = wear.fit.map(w => w.rig ? rigGeo(w) : w.face ? faceGeo(g.realHead, w) : w.make ? shapeGeo(w, f) : shellGeo(f, w)); hideUnder(g.body, wear.fit.filter(w => !w.face && !w.rig)); bury(g.wear, wear.fit);
+  if (wear.kits?.length) g.kits = wear.kits.map(k => artGeo(ART[o.id].wear, [k.cat]));
   if (wear.band) g.band = bandGeo([g.realHead, g.cards], wear.band);
   SKIN = null;
   return geoCache[key] = g;
@@ -345,7 +354,7 @@ function buildBody(o) {
   const skel = new THREE.Skeleton(bones, boneBind.map(p => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
   const add = (geo, mat, sh = true) => { const m = new THREE.SkinnedMesh(geo, mat); m.frustumCulled = false; m.castShadow = sh; m.receiveShadow = true; group.add(m); m.bind(skel, new THREE.Matrix4()); return m; };
   add(g.body, skinMaterial(o, 'body', hurt)); if (!wear.headless) add(g.realHead, realHeadMaterial(o, hurt));
-  const eye = new THREE.MeshStandardMaterial({ map: rtex(o.id, 'eye', 1), roughness: .1, envMapIntensity: 1.1 }); if (o.eyeGlow) { eye.emissive.set(o.eyeGlow); eye.emissiveIntensity = 1.6; } if (!wear.headless && !wear.blind) add(g.eyes, eye, false);
+  const eye = new THREE.MeshStandardMaterial({ map: rtex(o.id, 'eye', 1), roughness: .1, envMapIntensity: 1.1 }); if (o.eyeGlow) { eye.emissive.set(o.eyeGlow); eye.emissiveIntensity = 1.6; } else if (o.iris) { eye.onBeforeCompile = s => { s.uniforms.uIris = { value: new THREE.Color(o.iris) }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uIris;').replace('#include <map_fragment>', '#include <map_fragment>\n{vec3 c=diffuseColor.rgb;float m=max(c.r,max(c.g,c.b)),q=smoothstep(.35,.7,(m-min(c.r,min(c.g,c.b)))/(m+.001));diffuseColor.rgb=mix(c,uIris*clamp(m*2.6,.1,1.5),q);gIr=q;}').replace('void main() {', 'float gIr=0.;\nvoid main() {').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*gIr*.55;'); }; eye.customProgramCacheKey = () => 'iris'; } if (!wear.headless && !wear.blind) add(g.eyes, eye, false);
   const bald = wear.bald;
   const strands = (geo, k) => {
     const m = new THREE.MeshStandardMaterial({ color: k === 'beard' && o.beardCol || o.hair, alphaMap: rtex(o.id, k), alphaTest: .03, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .62, envMapIntensity: .3 });
@@ -354,9 +363,9 @@ function buildBody(o) {
   }; if (g.cards && !bald) strands(g.cards, 'hair'); if (g.beard && !wear.shaved) strands(g.beard, 'beard');
   const hm = skinMaterial(o, 'hand', hurt); add(g.hand, hm);
   wear.fit.forEach((w, i) => add(g.wear[i], fabric({ ...w, col: shiftCol(w.col, alt), trim: w.trim && shiftCol(w.trim, alt) }), !w.noShadow && (w.rig || g.wear[i].index.count > 12000)));
-  if (g.art) add(g.art, artMat(wear.art, alt));
+  if (g.art) add(g.art, artMat(wear.art, alt, wear.artTint)); g.kits?.forEach((k, i) => add(k, artMat(o.id, alt, wear.kits[i].tint)));
   if (g.band) { const m = new THREE.Mesh(g.band, new THREE.MeshStandardMaterial({ color: shiftCol(wear.band.col, alt), roughness: .85, side: THREE.DoubleSide })); m.castShadow = true; bones[4].add(m); }
   const cloth = (wear.cloth || []).map(d => new Cloth({ ...d, skin: !!o.look, col: shiftCol(d.col, alt), trim: d.trim && shiftCol(d.trim, alt) }, bones));
   bones.sh = { L: JOINT.shoulder(1).sub(JOINT.chest), R: JOINT.shoulder(-1).sub(JOINT.chest) }; bones.wide = Math.max(1, SHX / .185);
-  return { group, bones, hurt, cloth, ice: ICE, lag: LAG };
+  let hot = null; group.traverse(m => hot ||= wear.artTint && m.material?.userData.hot); return { group, bones, hurt, cloth, ice: ICE, lag: LAG, hot };
 }

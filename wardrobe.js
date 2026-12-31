@@ -55,7 +55,7 @@ const KIND = { cloth: [.88, 0], denim: [.92, 0], leather: [.52, .02], metal: [.3
 const FOLDS = `float gH=0.;float folds(vec3 p){float k=.42+.75*exp(-pow((p.y-.5)/.1,2.))+.6*exp(-pow((p.y-.9)/.09,2.))+.8*smoothstep(.38,.2,p.y);float a=n3(p*7.)*1.7;
 vec3 u=vec3(p.x*8.+a,p.y*13.+p.z*7.+a,p.z*8.),w=vec3(p.x*17.+a,p.y*4.+a*.6,p.z*17.);float h=1.-abs(n3(u)-.5)*2.6,v=1.-abs(n3(w)-.5)*2.6;h=max(h,0.);v=max(v,0.);return (h*h*k+v*v*.55*(1.3-k*.6))*.72;}`;
 function fabric(g) {
-  const [ro, me] = KIND[g.mat], k = g.mat, metal = me > .5, soft = k === 'cloth' || k === 'denim';
+  const [ro, me] = KIND[g.mat], k = g.mat, metal = me > .5, soft = k === 'cloth' || k === 'denim', hard = !soft && !['fur', 'glow', 'feather', 'straw', 'ice', 'suit', 'pumpkin', 'shell', 'chrome'].includes(k);
   const pats = { ...PATS, none: '', pleat: 'c*=.8+.32*smoothstep(-.6,.6,sin(atan(vB.z,x-.115)*15.));',
     kente: 'float ky=vB.y*34.+vB.x*20.,kx=vB.x*46.-vB.y*20.;float a=step(.5,fract(ky*.5)),b=step(.5,fract(kx*.5));c=mix(c,uT,a*b);c=mix(c,vec3(.32,.03,.02),(1.-a)*step(.72,fract(kx)));c=mix(c,vec3(.02,.1,.05),(1.-b)*step(.78,fract(ky)));',
     seams: 'float sm=smoothstep(.0022,.0008,abs(x-.128))*step(vB.y,1.)+smoothstep(.002,.0008,abs(fract(vB.y*5.5)-.5)/5.5)*.8;c*=1.-.6*clamp(sm,0.,1.);',
@@ -77,11 +77,11 @@ function fabric(g) {
  ${pat}
  float tr=smoothstep(.26,.2,e)*uTw;c=mix(c,uT*(.8+.3*w1),tr);${metal || k === 'lacquer' ? '' : 'float st=smoothstep(.05,.02,abs(e-.42))*step(.4,fract((vB.x+vB.y+vB.z)*70.));c=mix(c,c*1.8+.03,st*.5);'}
  c*=mix(1.,.55,smoothstep(.55,.0,vB.y)*.5*w1);
- ${soft ? 'float fo=folds(vB);gH=fo*.0105;c*=.62+.62*smoothstep(.0,.75,fo);' : ''}diffuseColor.rgb=c*(.3+.7*ao*ao);gR=tr;gB=w2;`;
-  const m = paint(new THREE.MeshStandardMaterial({ color: g.col, roughness: ro, metalness: me, vertexColors: true, side: THREE.DoubleSide, envMapIntensity: metal ? 1.5 : k === 'ice' || k === 'jade' ? 1.4 : .8 }), { uT: col(g.trim || g.col), uTw: { value: g.trim && !g.noTrim ? 1 : 0 }, uG: { value: new THREE.Color(g.glow || '#000').multiplyScalar(g.power || 1.6) }, uK: { value: g.k || 1 }, uTm: TIME }, EXTRA + 'uniform vec3 uT,uG;uniform float uTw,uTm,uK;vec3 gGlow=vec3(0.);float gEn=0.;' + (soft ? FOLDS : ''), col0,
+ ${hard ? 'float rim=smoothstep(.02,.1,e)*smoothstep(.34,.26,e),gv=smoothstep(.05,.0,abs(e-.32)),ham=n3(vB*'+(metal?'85.':'60.')+');gH=rim*.0016-gv*.0013+(ham-.5)*'+(metal?'.0011':'.0007')+'+(n3(vB*24.)-.5)*.0016;float sc=smoothstep(.012,.0,abs(n3(vB*vec3(34.,9.,34.)+7.)-.5))*smoothstep(.45,.75,w1);gH-=sc*.0007;float ew=smoothstep(.5,.85,rim*.7+w2*.5);c*=1.-.5*gv;c=mix(c,c*'+(metal?'1.55+.05':k==='leather'?'1.9+.03':'1.35+.02')+',clamp(ew*.55+sc*.5,0.,1.));c=mix(c,c*vec3(.38,.3,.24),.55*smoothstep(.55,.2,ao)+.3*smoothstep(.62,.85,n3(vB*13.+3.)));' : ''}${soft ? 'float fo=folds(vB);gH=fo*.0105;c*=.62+.62*smoothstep(.0,.75,fo);' : ''}diffuseColor.rgb=c*(.3+.7*ao*ao);gR=tr;gB=w2;`;
+  const m = paint(new THREE.MeshStandardMaterial({ color: g.col, roughness: ro, metalness: me, vertexColors: true, side: THREE.DoubleSide, envMapIntensity: metal ? 1.5 : k === 'ice' || k === 'jade' ? 1.4 : .8 }), { uT: col(g.trim || g.col), uTw: { value: g.trim && !g.noTrim ? 1 : 0 }, uG: { value: new THREE.Color(g.glow || '#000').multiplyScalar(g.power || 1.6) }, uK: { value: g.k || 1 }, uTm: TIME }, EXTRA + 'uniform vec3 uT,uG;uniform float uTw,uTm,uK;vec3 gGlow=vec3(0.);float gEn=0.;' + (soft ? FOLDS : hard ? 'float gH=0.;' : ''), col0,
     `roughnessFactor=clamp(roughness+.22*(gB-.5)${k === 'gold' ? '+.3*gEn+.06*n3(vB*31.)-.04' : metal ? '+.25*n3(vB*31.)-.1' : ''},.08,1.);`,
     `{float fd=1.-smoothstep(.0015,.006,fwidth(vB.x)+fwidth(vB.y)+fwidth(vB.z));vec3 q=vB*${k === 'cloth' || k === 'denim' ? '340.' : '210.'};normal=normalize(normal+(vec3(n3(q),n3(q+31.),n3(q+57.))-.5)*${metal ? '.12' : k === 'lacquer' || k === 'ice' || k === 'jade' ? '.05' : k === 'stone' || k === 'fur' ? '.9' : '.4'}*fd);
- ${k === 'cloth' || k === 'denim' ? 'vec3 w=vB*vec3(26.,11.,26.);float a=n3(w);normal=normalize(normal+vec3(n3(w+vec3(.6,0.,0.))-a,(n3(w+vec3(0.,.5,0.))-a)*.8,n3(w+vec3(0.,0.,.6))-a)*.6);' : ''}}${soft ? BUMPUP : ''}`);
+ ${k === 'cloth' || k === 'denim' ? 'vec3 w=vB*vec3(26.,11.,26.);float a=n3(w);normal=normalize(normal+vec3(n3(w+vec3(.6,0.,0.))-a,(n3(w+vec3(0.,.5,0.))-a)*.8,n3(w+vec3(0.,0.,.6))-a)*.6);' : ''}}${soft || hard ? BUMPUP : ''}`);
   if (g.flat) m.flatShading = true; if (g.wave) { const b = m.onBeforeCompile; m.onBeforeCompile = s => { b(s); s.uniforms.uLag = m.userData.lag; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTm;uniform vec3 uLag;').replace('vB=position;', `vB=position;{float q=color.b,ph=position.x*7.+position.z*3.;transformed+=q*(vec3(sin(uTm*2.3+ph+q*2.),.6*sin(uTm*1.9+ph*1.3+q*3.),cos(uTm*1.6+ph))*${(+g.wave).toFixed(3)}+uLag*q);}`); }; m.userData.lag = LAG; const ck = m.customProgramCacheKey(); m.customProgramCacheKey = () => ck + 'w' + g.wave; }
   if (/gGlow/.test(col0)) { const b = m.onBeforeCompile; m.onBeforeCompile = s => { b(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=gGlow;'); }; const ck = m.customProgramCacheKey(); m.customProgramCacheKey = () => ck + 'g'; }
   return m;
@@ -97,8 +97,8 @@ const pants = (o, loose, hem, col, extra = {}) => ({ ...bx('leg'), mat: 'cloth',
   for (const s of [1, -1]) { const K = JOINT.knee(s), N = JOINT.ankle(s); if (bag) f.add(cap([K.x, K.y - .02, K.z - .012], [N.x, hem - .02, -.012], .05 + k * .5, extra.cuff + k * .6), .03);
     if (extra.break) for (let i = 0; i < 3; i++) f.add(ell([N.x, hem + .03 + i * .04, -.01], [.062 + k, .014, .066 + k]), .02); }
 } });
-const boots = (h, col, trim, extra = {}) => ({ ...bx('foot'), mat: 'leather', col, trim, hide: 1, r: RG.y(-.03, h), t: (x, y, z) => .012 + (y < .03 ? .01 : 0) + (y > .1 ? .003 * sin(y * 120) * mx(0, .2 - abs(y - .15) * 3) : 0) + (y > h - .035 ? .007 : 0), ...extra });
-const belt = (a, b, col, mat = 'leather', t = .02, trim) => ({ ...bx('top'), mat, col, trim, r: RG.and(RG.y(a, b), RG.not(RG.arm(.12, 1))), t });
+const boots = (h, col, trim, extra = {}) => ({ ...bx('foot'), mat: 'leather', col, trim, hide: 1, kit: 'boots', r: RG.y(-.03, h), t: (x, y, z) => .012 + (y < .03 ? .01 : 0) + (y > .1 ? .003 * sin(y * 120) * mx(0, .2 - abs(y - .15) * 3) : 0) + (y > h - .035 ? .007 : 0), ...extra });
+const belt = (a, b, col, mat = 'leather', t = .02, trim) => ({ kit: 'waist', ...bx('top'), mat, col, trim, r: RG.and(RG.y(a, b), RG.not(RG.arm(.12, 1))), t });
 const OUTFIT = {
   ronin: o => ({ fit: [
     pants(o, .034, .2, '#1c2236', { pat: 'pleat', cuff: .062, top: 1.08 }),
@@ -221,7 +221,7 @@ class Cloth {
   }
 }
 function clothTex(d) {
-  if (d.img) return new THREE.MeshStandardMaterial({ map: atex(d.art, d.img, 1), side: THREE.DoubleSide, roughness: d.leather ? .6 : .88, alphaTest: d.tatter ? .5 : 0, envMapIntensity: .7 });
+  if (d.img) return new THREE.MeshStandardMaterial({ map: atex(d.art, d.img, 1), color: d.dye || '#ffffff', emissive: d.lit || '#000000', emissiveMap: d.lit ? atex(d.art, d.img, 1) : null, side: THREE.DoubleSide, roughness: d.leather ? .6 : .88, alphaTest: d.tatter ? .5 : 0, envMapIntensity: .7 });
   const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d'); g.fillStyle = d.col; g.fillRect(0, 0, 128, 256);
   for (let i = 0; i < 2600; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.07)' : 'rgba(255,240,210,.05)'; g.fillRect(Math.random() * 128, Math.random() * 256, d.leather ? 3 : 1, d.leather ? 3 : 7); }
   if (d.pat) for (let y = 0; y < 256; y += 32) { g.fillStyle = y % 64 ? 'rgba(20,10,5,.75)' : 'rgba(150,25,12,.85)'; for (let x = 0; x < 128; x += 32) { g.beginPath(); g.moveTo(x, y + 6); g.lineTo(x + 16, y + 22); g.lineTo(x + 32, y + 6); g.lineTo(x + 32, y + 13); g.lineTo(x + 16, y + 29); g.lineTo(x, y + 13); g.fill(); } }

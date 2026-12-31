@@ -1,5 +1,5 @@
 // Coins, outfits, bounty fights and pit rules. Coins only come from fighting; there is nothing here to pay for.
-const PRICE = [300, 600, 1000, 1500, 2200, 5000], NEEDWIN = [1, 3, 6, 10, 15, 20], late = id => !!SRC[id], cost = (id, i) => late(id) ? [1200, 5000][i] : PRICE[i], needs = (id, i) => late(id) ? [3, 12][i] : NEEDWIN[i], coinText = n => n.toLocaleString() + (n === 1 ? ' coin' : ' coins');
+const PRICE = [300, 600, 1000, 1500, 2200, 5000, 8000], NEEDWIN = [1, 3, 6, 10, 15, 20, 25], late = id => !!SRC[id], cost = (id, i) => late(id) ? [1200, 5000][i] : PRICE[i], needs = (id, i) => late(id) ? [3, 12][i] : NEEDWIN[i], coinText = n => n.toLocaleString() + (n === 1 ? ' coin' : ' coins');
 const RULES = [ // every third fight in a run is played by an odd rule, for extra coins
   { id: 'meter', n: 'Hot iron', d: 'Both Fury meters fill on their own.', meter: .11 },
   { id: 'blood', n: 'Glass bones', d: 'Every hit hurts half as much again.', hit: 1.5 },
