@@ -325,8 +325,8 @@ const cutFrom = g => { const n = new THREE.BufferGeometry(); for (const k in g.a
 function buildGeos(o) {
   const key = o.id + (o.look ? ':' + o.look.id : ''); if (geoCache[key]) { const g = geoCache[key]; delete geoCache[key]; return geoCache[key] = g; }
   const b = base(o.id), f = b.field, g = { ...b, body: cutFrom(b.body) }; delete g.field; SKIN = f;
-  { const old = Object.keys(geoCache); if (old.length > 7) { const q = geoCache[old[0]]; q.wear.forEach(w => w.dispose()); delete geoCache[old[0]]; } } // keep the last few outfits ready, let the rest go
-  FACE = g.realHead; const wear = wearOf(o); g.wear = wear.fit.map(w => w.rig ? rigGeo(w) : w.face ? faceGeo(g.realHead, w) : w.make ? shapeGeo(w, f) : shellGeo(f, w)); hideUnder(g.body, wear.fit.filter(w => !w.face && !w.rig)); bury(g.wear, wear.fit);
+  { const old = Object.keys(geoCache); if (old.length > 7) { const q = geoCache[old[0]]; q.wear.forEach(w => w.dispose()); q.art?.dispose(); delete geoCache[old[0]]; } } // keep the last few outfits ready, let the rest go
+  FACE = g.realHead; const wear = wearOf(o); if (wear.art) { g.art = artGeo(ART[wear.art].wear); artCut(wear.art, g); } g.wear = wear.fit.map(w => w.rig ? rigGeo(w) : w.face ? faceGeo(g.realHead, w) : w.make ? shapeGeo(w, f) : shellGeo(f, w)); hideUnder(g.body, wear.fit.filter(w => !w.face && !w.rig)); bury(g.wear, wear.fit);
   if (wear.band) g.band = bandGeo([g.realHead, g.cards], wear.band);
   SKIN = null;
   return geoCache[key] = g;
@@ -354,6 +354,7 @@ function buildBody(o) {
   }; if (g.cards && !bald) strands(g.cards, 'hair'); if (g.beard && !wear.shaved) strands(g.beard, 'beard');
   const hm = skinMaterial(o, 'hand', hurt); add(g.hand, hm);
   wear.fit.forEach((w, i) => add(g.wear[i], fabric({ ...w, col: shiftCol(w.col, alt), trim: w.trim && shiftCol(w.trim, alt) }), !w.noShadow && (w.rig || g.wear[i].index.count > 12000)));
+  if (g.art) add(g.art, artMat(wear.art, alt));
   if (g.band) { const m = new THREE.Mesh(g.band, new THREE.MeshStandardMaterial({ color: shiftCol(wear.band.col, alt), roughness: .85, side: THREE.DoubleSide })); m.castShadow = true; bones[4].add(m); }
   const cloth = (wear.cloth || []).map(d => new Cloth({ ...d, skin: !!o.look, col: shiftCol(d.col, alt), trim: d.trim && shiftCol(d.trim, alt) }, bones));
   bones.sh = { L: JOINT.shoulder(1).sub(JOINT.chest), R: JOINT.shoulder(-1).sub(JOINT.chest) }; bones.wide = Math.max(1, SHX / .185);

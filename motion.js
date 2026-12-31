@@ -2,13 +2,13 @@
 
 /* ---- how each fighter stands ---- */
 const STAND = {
-  ronin: pose({ py: .925, yaw: -.72, cpit: .1, lx: .05, ly: .07, lz: .4, le: .3, lt: .9, rx: -.15, ry: -.11, rz: .17, re: .6, rt: .5, az: .27, bz: -.27 }),
-  voss: pose({ py: .92, yaw: -.55, crol: .05, cpit: .15, lx: .1, ly: .1, lz: .36, le: .2, rx: -.12, ry: .17, rz: .22, re: .25, az: .24, bz: -.27 }),
-  okoro: pose({ py: .945, yaw: -.6, cpit: .06, hpit: .08, lx: .03, ly: .23, lz: .45, le: .3, lt: 1, rx: -.17, ry: .08, rz: .2, re: .5, az: .23, bz: -.23 }),
-  sol: pose({ py: .845, yaw: -.95, pit: .1, cpit: .2, hyaw: -.12, lx: .02, ly: .1, lz: .43, le: .6, lt: .8, rx: -.22, ry: .27, rz: .06, re: .45, az: .34, bz: -.33, bp: .5, by: .12 }),
-  yrsa: pose({ py: .9, yaw: -.68, cpit: .16, hpit: .1, lx: .08, ly: .08, lz: .4, le: .35, lt: .6, rx: -.2, ry: .13, rz: .16, re: .5, ax: .1, bx: -.14, az: .28, bz: -.28 }),
-  dolan: pose({ py: .905, yaw: -.45, cpit: .25, hpit: .2, lx: .2, ly: .02, lz: .36, le: .35, rx: -.2, ry: .1, rz: .26, re: .3, ax: .12, bx: -.17, az: .24, bz: -.25 }),
-  smelter: pose({ py: .94, yaw: -.5, cpit: .13, hpit: .24, lx: .27, ly: -.1, lz: .28, le: .4, rx: -.29, ry: -.1, rz: .2, re: .4, ax: .12, bx: -.17, az: .25, bz: -.27 }),
+  ronin: pose({ py: .905, yaw: -.74, cpit: .09, lx: .05, ly: .07, lz: .4, le: .3, lt: .9, rx: -.16, ry: -.13, rz: .16, re: .6, rt: .5, az: .32, bz: -.32, bx: -.05 }),
+  voss: pose({ py: .895, yaw: -.58, crol: .05, cpit: .17, hpit: .08, lx: .09, ly: .17, lz: .34, le: .25, rx: -.10, ry: .20, rz: .24, re: .25, az: .31, bz: -.33, bx: -.05 }),
+  okoro: pose({ py: .93, yaw: -.55, pit: -.03, cpit: .0, hpit: .02, lx: .06, ly: .13, lz: .44, le: .4, lt: 1, rx: -.24, ry: -.10, rz: .16, re: .55, ax: .05, bx: -.07, az: .27, bz: -.28 }),
+  sol: pose({ py: .80, yaw: -.98, pit: .13, cpit: .2, hyaw: -.12, lx: .10, ly: -.04, lz: .47, le: .6, lt: .8, rx: -.33, ry: .16, rz: -.02, re: .6, az: .43, bz: -.42, bp: .5, by: .12 }),
+  yrsa: pose({ py: .885, yaw: -.70, cpit: .10, hpit: .05, lx: .12, ly: -.02, lz: .43, le: .45, lt: .7, rx: -.16, ry: .06, rz: .20, re: .6, ax: .10, bx: -.14, az: .34, bz: -.34 }),
+  dolan: pose({ py: .885, yaw: -.42, cpit: .22, hpit: .16, lx: .24, ly: -.04, lz: .34, le: .5, rx: -.22, ry: .06, rz: .27, re: .45, ax: .14, bx: -.19, az: .27, bz: -.28 }),
+  smelter: pose({ py: .925, yaw: -.45, cpit: .12, hpit: .26, lx: .30, ly: -.20, lz: .25, le: .55, rx: -.32, ry: -.18, rz: .20, re: .55, ax: .14, bx: -.18, az: .27, bz: -.29 }),
 };
 
 // tempo and size of each fighter's guard loop

@@ -221,6 +221,7 @@ class Cloth {
   }
 }
 function clothTex(d) {
+  if (d.img) return new THREE.MeshStandardMaterial({ map: atex(d.art, d.img, 1), side: THREE.DoubleSide, roughness: d.leather ? .6 : .88, alphaTest: d.tatter ? .5 : 0, envMapIntensity: .7 });
   const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d'); g.fillStyle = d.col; g.fillRect(0, 0, 128, 256);
   for (let i = 0; i < 2600; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(0,0,0,.07)' : 'rgba(255,240,210,.05)'; g.fillRect(Math.random() * 128, Math.random() * 256, d.leather ? 3 : 1, d.leather ? 3 : 7); }
   if (d.pat) for (let y = 0; y < 256; y += 32) { g.fillStyle = y % 64 ? 'rgba(20,10,5,.75)' : 'rgba(150,25,12,.85)'; for (let x = 0; x < 128; x += 32) { g.beginPath(); g.moveTo(x, y + 6); g.lineTo(x + 16, y + 22); g.lineTo(x + 32, y + 6); g.lineTo(x + 32, y + 13); g.lineTo(x + 16, y + 29); g.lineTo(x, y + 13); g.fill(); } }
@@ -285,8 +286,8 @@ const RIM = new THREE.Matrix4(); // orientation helper: z along d, x toward hint
 const aimQ = (d, x, out) => { const z = _.t.copy(d).normalize(), X = V().copy(x).addScaledVector(z, -x.dot(z)).normalize(), Y = V().crossVectors(z, X); return out.setFromRotationMatrix(RIM.makeBasis(X, Y, z)); };
 
 class Arms { // holds a fighter's weapon: worn, drawn, or in flight
-  constructor(kind, bones, group, look) {
-    PAL = look?.wpn || null; const w = this.w = WEAPON[kind](); PAL = null; if (look?.forge) for (const g of [w.g, w.g2]) if (g) look.forge(g, w); this.kind = kind; this.bones = bones; this.group = group; this.draw = 0; this.gone = 0; group.add(w.g); if (w.g2) group.add(w.g2); this.parts = [w.g, w.g2].filter(Boolean); this.shadow(w.g); if (w.g2) this.shadow(w.g2);
+  constructor(kind, bones, group, look, id) {
+    PAL = look?.wpn || null; const w = this.w = artArm(kind, look, id) || WEAPON[kind](); PAL = null; if (look?.forge) for (const g of [w.g, w.g2]) if (g) look.forge(g, w); this.kind = kind; this.bones = bones; this.group = group; this.draw = 0; this.gone = 0; group.add(w.g); if (w.g2) group.add(w.g2); this.parts = [w.g, w.g2].filter(Boolean); this.shadow(w.g); if (w.g2) this.shadow(w.g2);
     for (const f of w.fixed || []) { bones[f.b].add(f.g); f.g.position.set(...f.p).sub(boneBind[f.b]); aimQ(V(...f.d), V(...f.x), f.g.quaternion); this.shadow(f.g); }
     if (w.chain) { this.rope = Array.from({ length: 18 }, () => ({ p: V(), q: V() })); this.fresh = true; scene.add(w.chain.links); scene.add(w.chain.hook); this.shadow(w.chain.hook); }
     const T = 30, g = new THREE.BufferGeometry(); this.T = T; this.tp = new Float32Array(T * 2 * 3); this.tc = new Float32Array(T * 2 * 4); g.setAttribute('position', new THREE.BufferAttribute(this.tp, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.tc, 4)); const I = []; for (let i = 0; i < T - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(I);
