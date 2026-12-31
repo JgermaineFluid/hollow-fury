@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hollow Fury</title>
+<meta name="claude:search" content="A one-on-one 3D fighting game for phones, in the arcade tradition of Street Fighter and Mortal Kombat. Ten fighters, each with their own weapon, specials and outfits, and a different finisher for every outfit. A thirteen-chapter story with voiced cutscenes and choices, a ladder of dressed-up rivals and bosses, and a shop where coins won in fights buy outfits, moves, weapon tempers and new fighters. A new fight every day, with a code to challenge a friend to beat your score. A Survival mode where wounds carry over and every win adds a perk. Buttons can be moved and resized. Nothing costs real money. See-through buttons for jump, left, right, duck, punch, kick and block. Free-form combos, air combos, throws, breakers, crushing hits, secret moves and mastery to earn, across six stages from a volcano to a neon city. Includes a training mode.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;1,700;1,900&family=Big+Shoulders+Stencil:wght@900&display=swap">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0b0806"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Hollow Fury"><meta name="description" content="A one-on-one 3D fighting game for phones."><link rel="stylesheet" href="ui.css"></head>
+<body data-mode="title" class="boot">
+<canvas id="view" aria-label="The fight"></canvas><div id="vig"></div><div id="bars"></div><div id="tint"></div>
+<div id="hud">
+  <div class="top">
+    <div><div class="nm"><span id="nA"></span><span class="pips" id="wA"><em></em><em></em></span></div><div class="bar"><i id="cA"></i><i id="hA"></i></div><div class="rage"><i id="mA"></i></div><div class="wind"><i id="sA"></i></div></div>
+    <div id="time">60</div>
+    <div class="r"><div class="nm"><span id="nD"></span><span class="pips" id="wD"><em></em><em></em></span></div><div class="bar"><i id="cD"></i><i id="hD"></i></div><div class="rage"><i id="mD"></i></div><div class="wind"><i id="sD"></i></div></div>
+  </div>
+  <div class="combo" id="kA"><b></b><span></span></div><div class="combo" id="kD"><b></b><span></span></div>
+  <div class="call" id="callA"></div><div class="call" id="callD"></div>
+  <button id="pbtn" aria-label="Pause"><svg viewBox="0 0 18 18" fill="currentColor"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg></button>
+</div>
+<div id="banner" aria-live="polite"><b></b><span></span></div>
+<div id="deck"></div><div id="touch"></div>
+<div class="ctl" id="pad">
+  <button data-k="u" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M12 4l8 9h-5v7H9v-7H4z"/></svg></button>
+  <button data-k="l" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M4 12l9-8v5h7v6h-7v5z"/></svg></button>
+  <button data-k="r" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M20 12l-9-8v5H4v6h7v5z"/></svg></button>
+  <button data-k="d" aria-label="Duck"><svg viewBox="0 0 24 24"><path d="M12 20l8-9h-5V4H9v7H4z"/></svg></button>
+</div>
+<div class="ctl" id="acts">
+  <button id="fury" data-k="f" aria-label="Fury"><b>Fury</b></button>
+  <button data-k="b" aria-label="Block"><svg viewBox="0 0 24 24"><path d="M12 2.5l8 3v6c0 5-3.4 8.400-8 10-4.600-1.600-8-5-8-10v-6z"/></svg><small>Block</small></button>
+  <button data-k="p" aria-label="Punch"><svg viewBox="0 0 24 24"><path d="M5 10V7.500a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v1.500a2 2 0 0 1 3.500 1.500v4c0 4-2.500 7-6.500 7h-2c-4 0-7-3-7-7v-2a2 2 0 0 1 2-2h5a2 2 0 0 1 0 4H9M9 7.500V10M13 7v3M17 8.500V11"/></svg><small>Punch</small></button>
+  <button data-k="k" aria-label="Kick"><svg viewBox="0 0 24 24"><path d="M6 3h7l-.500 8c2 2.500 5 3 7.500 4 1.500.600 2 2 2 4H6c-1.500-3-1-5-.500-8z"/></svg><small>Kick</small></button>
+</div>
+<div id="title">
+  <h1 class="logo"><span>Hollow</span> <span>Fury</span></h1>
+  <div id="tbar"><b id="purse"></b><button class="txt" id="stg">Stage: Auto</button><button class="txt gold" id="app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 3v11M7 10l5 5 5-5M4 20h16"/></svg>Get app</button><button class="txt ico" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="2.800"/><circle cx="9" cy="17" r="2.800"/></svg></button></div>
+  <nav id="menu1">
+    <button class="big" id="go">Fight</button><button class="big alt" id="today"><span>Today</span><small id="todayw"></small></button>
+    <div class="seg" id="lv" role="group" aria-label="Difficulty"><button>Easy</button><button>Normal</button><button>Hard</button></div>
+    <button class="big alt" id="story">Story</button><button class="big alt" id="ladder">Ladder</button><button class="big alt" id="survive">Survival</button>
+    <button class="txt" id="fits">Shop</button><button class="txt" id="train">Training</button><button class="txt" id="moves">Controls</button>
+  </nav>
+  <div class="pick"><button class="arr" id="prev" aria-label="Previous fighter"><svg viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3.4"><path d="M10 2L2 10l8 8"/></svg></button><div><button id="pname" aria-label="Change colours"></button><span id="pstyle"></span></div><button class="arr" id="next" aria-label="Next fighter"><svg viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3.4"><path d="M2 2l8 8-8 8"/></svg></button></div>
+  <div id="stat"><span id="near"></span><span id="best"></span></div>
+</div>
+<div class="panel" id="res"><div class="rh"><b id="grade"></b><div><h2 id="rt"></h2><p id="rs"></p></div></div><div class="mast"><div><span id="mname"></span><span id="mgain"></span></div><div class="mbar"><i id="mfill"></i></div></div><div id="rpay"><b id="rcoin"></b><span id="rparts"></span><button class="txt" id="rnext"></button></div><ul id="chal"></ul><div id="why" hidden><p id="whyt"></p><button class="txt" id="whyb">Practise it</button></div><dl><div><dt>Win streak</dt><dd id="rk"></dd></div><div><dt>Best</dt><dd id="rb"></dd></div><div><dt>Score</dt><dd id="rp"></dd></div><div><dt>Combos found</dt><dd id="rc"></dd></div></dl><p id="hint"></p><div class="row"><button class="big" id="again"></button><button class="txt gold" id="bounty"></button><button class="txt gold" id="share" hidden>Challenge a friend</button><button class="txt" id="menu">Change fighter</button></div></div>
+<div class="panel" id="pause" hidden><h2>Paused</h2><button class="big" id="resume">Resume</button><div class="row"><button class="txt" id="moves2">Controls</button><button class="txt" id="gear2">Settings</button><button class="txt" id="quit">Quit fight</button></div><p id="cred">The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Voices and some sounds were made with ElevenLabs.</p></div>
+<div class="panel" id="surv" hidden><h2 id="svt"></h2><div id="svhp"><div class="mbar"><i id="svfill"></i></div><span id="svnum"></span></div><p id="svd"></p><div id="svcards"></div><div class="row" id="svrow"></div></div>
+<div class="panel" id="set" hidden><h2>Settings</h2><div class="sg"><button class="txt" id="snd">Sound on</button><button class="txt" id="mus2">Music on</button><button class="txt" id="vib">Vibration on</button><button class="txt" id="pic">Picture: automatic</button><button class="txt" id="padb">Move and resize buttons</button><button class="txt" id="codeb">Save my progress</button><button class="txt" id="full">Full screen</button></div><div id="code" hidden><textarea id="codet" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Progress code"></textarea><button class="txt" id="ccopy">Copy</button><button class="txt" id="cload">Load</button><p id="codem" role="status"></p></div><button class="big" id="sdone">Done</button></div>
+<div class="panel" id="inst" hidden><h2>Get the app</h2><ol id="insts"></ol><p id="instp"></p><p id="instn">The app starts with fresh progress. Copy your code here, then load it there in Settings.</p><div class="row"><button class="big" id="instok">Got it</button><button class="txt" id="instc" hidden>Copy my progress</button></div></div>
+<div class="panel" id="duel" hidden><p id="dt"></p><h2 id="dw"></h2><p id="dd"></p><b id="ds"></b><div id="dcode" hidden><textarea id="dtxt" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Challenge code"></textarea><button class="txt gold" id="dgive">Send</button><button class="txt gold" id="dgo">Open</button><p id="dmsg" role="status"></p></div><div class="row" id="drow"></div></div>
+<div id="padedit" hidden><div id="pedrag"></div><div id="petool"><p>Drag either set of buttons where your thumbs rest.</p><div class="row"><span>Size</span><button class="txt" id="pesm" aria-label="Smaller">-</button><b id="pes"></b><button class="txt" id="pesp" aria-label="Bigger">+</button><span>Strength</span><button class="txt" id="peom" aria-label="More see-through">-</button><b id="peo"></b><button class="txt" id="peop" aria-label="Less see-through">+</button></div><div class="row"><button class="txt" id="peswap">Swap sides</button><button class="txt" id="pereset">Reset</button><button class="big" id="pedone">Done</button></div></div></div>
+<div id="guide" hidden>
+  <div class="gtop"><button class="txt" id="gclose">Back</button><button class="arr" id="gprev" aria-label="Previous fighter"><svg viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3"><path d="M10 2L2 10l8 8"/></svg></button><h2 id="gname"></h2><button class="arr" id="gnext" aria-label="Next fighter"><svg viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3"><path d="M2 2l8 8-8 8"/></svg></button></div>
+  <div id="gtabs" role="tablist" aria-label="Kinds of move"></div><ul id="glist"></ul>
+  <div class="gshow"><div class="gw"><b id="gmove"></b><span id="gdmg"></span></div><p id="gdesc"></p><div class="gr"><div id="gkeys"></div><button class="big" id="gtry">Try it</button></div></div>
+</div>
+<div id="closet" hidden>
+  <div class="gtop"><button class="txt" id="cclose">Back</button><button class="arr" id="cprev" aria-label="Previous fighter"><svg viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3"><path d="M10 2L2 10l8 8"/></svg></button><h2 id="cname"></h2><button class="arr" id="cnext" aria-label="Next fighter"><svg viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3"><path d="M2 2l8 8-8 8"/></svg></button></div>
+  <b id="cpurse"></b><div id="ctabs" role="tablist" aria-label="Sections"></div><ul id="clist"></ul><div id="cspin" aria-hidden="true"></div>
+  <div class="cshow"><div><b id="cfit"></b><p id="cline"></p><span id="cneed"></span></div><button class="big" id="cbuy"></button></div>
+</div>
+<div id="quip" aria-live="polite" hidden><b></b><span></span></div>
+<div id="scene" hidden><i class="lb"></i><div id="sub"><b id="sname"></b><p id="stext"></p><div id="spick"></div><span id="sgo" aria-hidden="true">Tap</span></div><i class="lb"></i><div id="scard"><b></b><span></span></div><button class="txt" id="sskip">Skip scene</button></div>
+<div id="lesson" hidden><div><b id="lt"></b><b id="ln"></b></div><p id="ld"></p><button class="txt" id="lskip">Skip</button></div>
+<div id="toast" role="status"></div>
+<div id="fore" aria-hidden="true"><svg viewBox="0 0 120 130"><path d="M20 130c0-28 14-40 40-40s40 12 40 40z" fill="#3a2c1e"/><path d="M26 58C22 20 40 6 60 6s38 14 34 52l-6 34c-8 10-48 10-56 0z" fill="#2b2f33"/><path d="M34 40h52v22H34z" fill="#ffb545"/><path d="M38 44h44v14H38z" fill="#ffe6a6"/><path d="M48 74h24M48 81h24" stroke="#14171a" stroke-width="4"/></svg><b>Well done!</b></div>
+<div id="slash" aria-hidden="true"><b></b></div>
+<div id="vs" hidden aria-hidden="true"><div class="va"><b id="vsa"></b><span id="vsas"></span></div><div class="vd"><b id="vsd"></b><span id="vsds"></span></div><i>VS</i></div>
+<div id="load">Loading</div><div id="wipe" aria-hidden="true"><i></i><i></i><i></i></div>
+<div id="opening" hidden><p id="oline"></p></div>
+<button id="boot"><span class="logo"><span>Hollow</span> <span>Fury</span></span><i class="bbar"><i></i></i><span id="bootmsg">Heating the furnace</span></button><div id="sparks" aria-hidden="true"></div>
+<script>{ // a file that never arrives would leave a dead menu: say so, and let a tap try again
+let n = 0; const fail = () => { const b = document.getElementById('boot'); if (n++ || !b) return; document.getElementById('bootmsg').textContent = 'Connection dropped. Tap to try again'; b.classList.add('go'); b.addEventListener('click', e => { e.stopImmediatePropagation(); location.reload(); }, true); };
+addEventListener('error', e => { if (e.target?.tagName === 'SCRIPT') fail(); }, true);
+}</script>
+<script>addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.pitAsk = e; });</script>
+<script>{ // the loading bar shows what has really arrived
+const big = [[/sfx\.js/, 2255], [/heads\//, 1180], [/bodies\//, 738], [/stages\//, 1200], [/three\.min/, 600], [/skins\.js/, 115], [/\.js/, 25]], all = 6700; let got = 0; const seen = {}, bar = document.querySelector('.bbar i');
+try { new PerformanceObserver(l => { if (!bar.isConnected) return; for (const e of l.getEntries()) { const b = !seen[e.name] && big.find(b => b[0].test(e.name)); if (b) { seen[e.name] = 1; got += b[1]; } } bar.style.width = Math.min(96, 6 + got / all * 90) + '%'; }).observe({ type: 'resource', buffered: true }); } catch (e) { bar.style.width = '50%'; }
+}</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="body.js"></script><script src="poses.js"></script><script src="wardrobe.js"></script><script src="kit.js"></script><script src="skins.js"></script><script src="moves.js"></script><script src="takes.js"></script><script src="motion.js"></script><script src="castings.js"></script><script>const VOX={}</script><script src="sfx.js"></script><script src="stages.js"></script><script src="arena.js"></script><script src="shine.js"></script><script src="game.js"></script><script src="finish.js"></script><script src="drama.js"></script><script src="closet.js"></script><script src="market.js"></script><script src="ladder.js"></script><script src="story.js"></script><script src="story2.js"></script><script src="survive.js"></script><script src="settings.js"></script><script src="duel.js"></script><script src="career.js"></script><script src="guide.js"></script><script src="opening.js"></script><script src="tunes.js"></script>
+</body></html>
