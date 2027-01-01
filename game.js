@@ -54,6 +54,8 @@ for (const n of ['resize', 'orientationchange', 'pageshow', 'fullscreenchange', 
 /* ---------- fighter ---------- */
 // frames to shift a swing so the blade crosses the body exactly when the blow counts (measured by tests/touch_test.js)
 const CUE = { kat1: .5, kat3: 1, lunge: -1.4, spr1: -1, kam3: 2, ham1: -1, ham3: -1.3, slg1: 2, slg3: 1 }, LIFT = { ham2: .14, gax2: .15, runcut: .06, ham3: -.06 };
+// how far to step in or give ground so the cutting part of the weapon, not the handle, is what arrives. e[6]: how far ahead the hand is at that moment, e[7]: how much the blade points forward
+const bite = W => W.kind === 'hammer' ? [.62, .76] : [W.r0 + .08, W.len * .94], roomFor = (e, W, d) => { const [a, b] = bite(W), x = e[6] + e[7] * a - d, y = e[6] + e[7] * b - d; return clamp(clamp(0, Math.min(x, y), Math.max(x, y)), -.28, .3); };
 class Fighter {
   constructor(o, side, look) {
     this.o = o; this.side = side; this.look = look || null; const b = buildBody(dressed(o, look)); this.b = b; this.B = b.bones; this.g = b.group; this.g.scale.setScalar(o.scale); scene.add(this.g); b.cloth.forEach(c => scene.add(c.mesh)); this.arms = new Arms(o.weapon, this.B, this.g, look || GEAR[o.id], o.id); this.alt = o.altCol || 0; this.arts = []; this.temper = null; this.wtw = 0; this.room = 0;
@@ -64,7 +66,7 @@ class Fighter {
     this.thaw?.(); this.g.visible = true; this.g.scale.setScalar(this.o.scale); for (const c of this.b.cloth) c.mesh.visible = true; Object.assign(this, { hang: null, burn: 0, chill: 0, z: 0, named: [], lowSaid: 0, his: [], que: [], qi: -1, led: null, thr: 0, pause: 0, leap: 0, sink: 0, str: [], seq: [], ang: 0, tw: 0, flipV: 0, wall: 1, bounce: 0, then: 0, cmd: null, x: this.side ? 1.15 : -1.15, y: 0, z: 0, vx: 0, vy: 0, f: this.side ? -1 : 1, hp: this.o.hp, chip: this.o.hp, st: 'idle', t: 0, mv: null, walk: 0, wv: 0, combo: 0, comboDmg: 0, comboT: 0, juggle: 0, bufP: 99, bufK: 99, armT: 0, gone: 0, hookAt: null, bT: 99, bCool: 0, inv: 0, fury: -1, hitDone: false, blockT: 0, dash: 0, tapT: 99, tapD: 0, glow: 0, aimW: 0, wind: 100, rest: 0, gassed: 0, lag: 0, stale: [], big: {}, hold: 0, brk: 0, amp: 0, iced: 0, iceN: -1, grabbed: 0 });
     this.prev = NOPAD(); this.b.hurt.value = 0;
   }
-  set(st, o = {}) { if (this.st === 'atk' && this.mv?.turn) { const w = this.f * this.whirl(this.mv, this.t); this.tw = (this.tw || 0) + Math.atan2(Math.sin(w), Math.cos(w)); } this.mo?.settle(this.p, this.f, this.o.scale); this.st = st; this.t = 0; this.mv = null; this.show = null; this.leap = 0; this.rx = null; if (st !== 'down' && st !== 'rise') this.drop = this.slump = null; Object.assign(this, o); this.from = this.p.slice(); }
+  set(st, o = {}) { if (this.st === 'atk' && this.mv?.turn) { const w = this.f * this.whirl(this.mv, this.t); this.tw = (this.tw || 0) + Math.atan2(Math.sin(w), Math.cos(w)); this.twv = clamp(this.f * (this.whirl(this.mv, this.t) - this.whirl(this.mv, this.t - 1)) * 60, -14, 14); } this.mo?.settle(this.p, this.f, this.o.scale); this.st = st; this.t = 0; this.mv = null; this.show = null; this.leap = 0; this.rx = null; if (st !== 'down' && st !== 'rise') this.drop = this.slump = null; Object.assign(this, o); this.from = this.p.slice(); this.ev0 = this.ev ? this.ev.slice() : null; }
   attack(id, fury = -1, chain = false) {
     this.atkN = (this.atkN || 0) + 1; const m = MOVES[id]; this.hitWas = this.hitDone; this.set('atk', { mv: m, hitDone: false, fury, aimW: 0, mi: 0, arm: m.armor ? 1 : 0, then: 0 }); this.bufP = this.bufK = 99; this.his = []; this.que = this.qi >= 0 && m.rk < 4 && fury < 0 ? this.que.slice(this.qi + 1) : []; this.qi = -1; if (!chain) this.str = []; this.str.push(id); this.lag = 0; this.amp = 0; this.cold = m.rk < 4 ? Math.max(.42, 1 - .16 * this.stale.filter(x => x === id).length) : 1; if (fury < 0) { this.stale.push(id); if (this.stale.length > 9) this.stale.shift(); if (G.mode === 'fight') { this.wind -= this.gassed ? 0 : (7 + Math.min(m.rk, 4) * 3.2) * (m.w && this.temper?.wind || 1); this.rest = 34; if (this.wind <= 0) { this.wind = 0; this.gassed = 1; if (!this.cpu) tally('gassed'); call(this, 'Winded'); Sound.body(this, 'effort', .7, 1); } } } if (m.w) this.armT = 75; else this.armT = 0; if (m.w && this.temper?.quick && m.s > 5) this.t = 2;
     m.w || m.limb === 'w' ? Sound.swing(this.o.weapon, m.snd ?? 1, m.w && !m.chainy) : Sound.whoosh(m.snd ?? 1); if (m.name) { Sound.play('sp_' + id, .75); if (fury < 0 && G.mode === 'fight') Sound.voice(this, 's' + id, this.cpu ? .5 : .85, 0); } else if (m.heavy || m.rk > 2) Sound.body(this, 'effort', .4, .5); if (m.name && fury < 0) { call(this, m.name); if (!this.cpu && m.rk === 5) discover('secret', this.o.id + ':' + id, m.name); }
@@ -93,10 +95,16 @@ class Fighter {
   keep(foe) { if (!this.cpu && foe.st === 'hit' && this.hitWas === 'hit') foe.stun = Math.max(foe.stun, foe.t + this.mv.s + 5); }
   token(fresh) { this.que = this.que.filter(e => this.clk - e.t < (this.cpu ? 14 : 26)); const n = fresh ? this.que.length - 1 : 0, e = this.que[n]; if (!e) return null; this.qi = n; this.btn = e.b; return e.m + e.b; }
   part(t = this.t) { const m = this.mv; if (!m?.hits) return m; m.parts ||= [m.s, ...m.multi].map((s, i) => ({ ...m, ...m.hits[i], s, a: 2, parts: 0, hits: 0 })); return m.parts.find(p => t <= p.s + 2) || m.parts[m.parts.length - 1]; } // flurries strike with a different limb each time
+  // a blow that lands does not hold you in place: part way through the recovery you can guard, slip back or leap. A miss still costs the whole swing
+  flow(m, r, i, pv) {
+    if (this.hitDone !== 'hit' || m.air || m.rk >= 4 || this.fury >= 0 || this.y > 0 || G.mode !== 'fight' || this.gassed || this.then || r < m.s + m.a + (m.T - m.s - m.a) * .45) return false;
+    const h = this.his, a = h[h.length - 1], b = h[h.length - 2], back = a && b && a.c === 'b' && b.c === 'b' && this.clk - a.t < 16 && a.t - b.t < 15, up = i.u && !pv.u && !i.p && !i.k, guard = i.b && !i.p && !i.k && !this.que.length; if (!back && !up && !guard) return false;
+    this.pause = m.rk < 4 ? 10 : 0; this.lastRk = m.rk; this.set('idle'); if (back) { this.dash = 16; this.tapD = -1; this.tapT = 0; this.his = []; Sound.play('dash', .4) || Sound.whoosh(0); arena.dust(this.x, .1, 4); } else if (up) { this.leap = 6; this.way = 0; } return true;
+  }
   get grounded() { return this.y <= 0; }
   free() { return this.st === 'idle' || this.st === 'crouch' || this.st === 'block'; }
   bone(i, v = V()) { return this.B[i].getWorldPosition(v); }
-  toLocal(v) { const s = this.o.scale; if (this.mv?.turn?.[3]) { const y = this.f * (Math.PI / 2 + this.whirl(this.mv, this.t)), c = Math.cos(y), n = Math.sin(y), dx = (v.x - this.x) / s, dz = (v.z - this.z) / s; return V(dx * c - dz * n, (v.y - this.y) / s, dx * n + dz * c); } return V(-this.f * (v.z - this.z) / s, (v.y - this.y) / s, (v.x - this.x) * this.f / s); }
+  toLocal(v) { const s = this.o.scale; if (this.mv?.turn?.[3] || Math.abs(this.tw || 0) > .01) { const y = this.f * (Math.PI / 2 + (this.mv?.turn ? this.whirl(this.mv, this.t) : 0)) + (this.tw || 0), c = Math.cos(y), n = Math.sin(y), dx = (v.x - this.x) / s, dz = (v.z - this.z) / s; return V(dx * c - dz * n, (v.y - this.y) / s, dx * n + dz * c); } return V(-this.f * (v.z - this.z) / s, (v.y - this.y) / s, (v.x - this.x) * this.f / s); }
   comboId() { return this.comboStart; }
   jolt(pitch, yaw, chest) { this.spr[0].v += pitch; this.spr[1].v += yaw; this.spr[2].v += chest; this.spr[3].v += yaw * .45; }
 
@@ -105,7 +113,7 @@ class Fighter {
     if (i.b && !pv.b) { if (this.bCool <= 0) this.bT = 0; this.bCool = 22; } else this.bT++; if (!i.b) this.bCool--; this.tapT++;
     const fwd = this.f > 0 ? i.r : i.l, back = this.f > 0 ? i.l : i.r, pf = this.f > 0 ? pv.r : pv.l, pb = this.f > 0 ? pv.l : pv.r;
     if (this.inv > 0) this.inv--; if (this.hold > 0) this.hold--; if (this.rest > 0) this.rest--; else if (this.st !== 'atk') { this.wind = Math.min(100, this.wind + (this.gassed ? .85 : .75) * (this.perk?.wind || 1)); if (this.gassed && this.wind >= 45) this.gassed = 0; } if (this.comboT > 0 && --this.comboT === 0) endCombo(this); if (this.glow > 0) this.glow -= .03;
-    if ((this.free() || this.st === 'charge') && this.grounded) { const nf = foe.x > this.x ? 1 : -1; if (nf !== this.f) { this.f = nf; this.p = mirror(this.p); this.from = this.p.slice(); } }
+    if ((this.free() || this.st === 'charge') && this.grounded) { const nf = foe.x > this.x ? 1 : -1; if (nf !== this.f) { this.f = nf; this.pivot(); } }
     const FY = FURIES[o.id];
     if (G.mode === 'finish' && this === G.winner && this.free() && finisher(this, foe, i)) return;
     // Breaker: toward the attacker and block, in the middle of a beating
@@ -132,7 +140,7 @@ class Fighter {
       }
       case 'jump': if (this.t > 3 && (this.bufP < 8 || this.bufK < 8)) { const { vx, vy } = this; this.attack(i.b || i.d ? 'airW' : this.bufP < 8 ? 'airP' : 'airK', -1, !!this.chase); this.air = 1; this.vx = vx; this.vy = vy; } else if (this.y <= 0) this.chase = 0; break;
       case 'atk': {
-        const m = this.mv, r = this.t; if (r < 5 && i.u && !pv.u && this.str.length === 1 && !m.w && !m.air && m.rk < 3 && this.fury < 0 && this.btn) { const n = pickMove(KIT[o.id], 'w' + this.btn, [], 0); if (n) { this.attack(n); break; } } if (!m.air) { const g = (foe.x - this.x) * this.f, close = g > 0 && g < (m.limb === 'x' || m.reach < .95 ? .7 : .86) && Math.abs(foe.y - this.y) < 1; this.vx = r < m.s + m.a && !close ? (m.adv ?? .6) * this.f * (r > m.s * .4 ? 1.5 : .3) : 0; }
+        const m = this.mv, r = this.t; this.wv *= .82; if (r < 5 && i.u && !pv.u && this.str.length === 1 && !m.w && !m.air && m.rk < 3 && this.fury < 0 && this.btn) { const n = pickMove(KIT[o.id], 'w' + this.btn, [], 0); if (n) { this.attack(n); break; } } if (!m.air) { const g = (foe.x - this.x) * this.f, close = g > 0 && g < (m.limb === 'x' || m.reach < .95 ? .7 : .86) && Math.abs(foe.y - this.y) < 1; this.vx = r < m.s + m.a && !close ? (m.adv ?? .6) * this.f * (r > m.s * .4 ? 1.5 : .3) : 0; }
         if (this.fury >= 0) { const g = Math.abs(foe.x - this.x); if (r < m.s && g > .95) this.vx = 6 * this.f; }
         if (this.str.length > 1 && !m.air && !m.proj && r < m.s && m.rk < 4) { const g = (foe.x - this.x) * this.f; if (g > Math.min(m.reach * .8, .95) && g < 2.4) this.vx = Math.max(Math.abs(this.vx), 4.4) * this.f; }
         if (m.dive && r < m.s && r > m.vy[0]) this.vx = clamp((foe.x - this.x - this.f * .85) * 7, -6, 6);
@@ -158,6 +166,7 @@ class Fighter {
         }
         if (!m.air && m.dmg && r === m.s + m.a && G.mode === 'fight' && this.fury < 0) this.lag = (this.gassed ? 9 : 0) + (!this.hitDone ? 4 + Math.min(m.rk, 4) * 1.5 : this.hitDone === 'block' ? 5 + Math.min(m.rk, 4) * 2.5 : 0) + (m.w && this.temper?.lag || 0) | 0;
         if (this.y <= 0 && r >= m.s + m.a + 4 && this.windUp(i)) break;
+        if (this.flow(m, r, i, pv)) break;
         if (!m.air && r >= m.T + this.lag && this.y <= 0) { this.pause = this.hitDone === 'hit' && m.rk < 4 && this.fury < 0 && !this.gassed ? 10 : 0; this.lastRk = m.rk; this.set('idle'); } break;
       }
       case 'charge': this.charging(i, foe); break;
@@ -189,13 +198,13 @@ class Fighter {
     this.x = clamp(this.x, -4.6, 4.6);
   }
   flip(n, dir = 1) { const T = Math.max(8, 2 * Math.max(this.vy, 1) / 13.5 * 60 + this.y * 14), full = Math.PI * 2, cur = this.ang % full; this.ang = cur; this.flipV = n ? -dir * (full * n - Math.abs(cur)) / T : cur ? (Math.sign(cur) * full - cur) / T : 0; }
-  warp(foe) { const s = Math.sign(foe.x - this.x) || this.f; arena.smoke(this.x, 1); let x = foe.x + s * .92; if (Math.abs(x) > 4.6) x = foe.x - s * .92; this.x = x; const nf = foe.x > x ? 1 : -1; if (nf !== this.f) { this.f = nf; this.from = mirror(this.from); this.p = mirror(this.p); } arena.smoke(this.x, 1); Sound.warp(); this.arms.hist.length = 0; }
+  warp(foe) { const s = Math.sign(foe.x - this.x) || this.f; arena.smoke(this.x, 1); let x = foe.x + s * .92; if (Math.abs(x) > 4.6) x = foe.x - s * .92; this.x = x; const nf = foe.x > x ? 1 : -1; if (nf !== this.f) { this.f = nf; this.from = mirror(this.from); this.p = mirror(this.p); this.ev = null; } arena.smoke(this.x, 1); Sound.warp(); this.arms.hist.length = 0; }
 
-  pose(dt, foe) { // turn state into a body
+  shape(dt, foe) { // turn state into a body
     if (this.pin) { if (G.stop > 0 && this.pin.n > 0) { this.pin.n -= dt * 60; this.g.position.x = this.pin.x + (G.calm ? 0 : ((G.stop | 0) % 2 ? .011 : -.011)); this.g.updateMatrixWorld(true); this.cloth(Math.min(dt, .004)); return; } this.pin = null; } // struck: held on the fist while the blow bites, then thrown
     const T = this.tmp, t = this.t, idle = G.clock, o0 = this.o; if (this.frozen) { this.stand(dt); return; } { const u = this.b.ice; u.value += ((this.iced > 0 ? 1 : 0) - u.value) * Math.min(1, dt * (this.iced > 0 ? 22 : 9)); if (this.iced > 0) { this.px = this.x; for (const s of this.spr) s.v = s.x = 0; this.g.updateMatrixWorld(true); this.cloth(dt * .001); return; } } let tgt = this.armT > 0 ? POSES['arm_' + this.o.weapon] : this.sp, blend = .24, aim = null, dir = null; const S = POSES;
-    const CH = this.st === 'crumple' && this.slump ? this.slump.C || !this.slump.fall && CHAIN.crumple : this.st === 'rise' && this.drop?.front ? UPFRONT : CHAIN[this.st]; if (this.st === 'atk') { const m = this.mv, ks = keysOf(m, o0.id); if (!ks.mk) { ks.mk = ks.map(([a, p, s]) => [a, p && mirror(p), s]); ks.straight = ks.mk.straight = !m.w; } const cue = CUE[m.id] ? CUE[m.id] * (t < m.s ? t / m.s : clamp((m.s + m.a + 10 - t) / 10, 0, 1)) : 0; sampleChain(this.f > 0 ? ks : ks.mk, t + cue, this.from, m.air ? this.ref(S.fall) : this.ref(tgt), T); dir = T; }
-    else if (CH && t <= CH[CH.length - 1][0]) { const C = CH, k = this.f > 0 ? 'K1' : 'K2'; C[k] ||= C.map(([a, n, sh]) => [a, n && this.ref(S[n]), sh]); sampleChain(C[k], t, this.from, this.ref(this.sp), T); dir = T; }
+    const CH = this.st === 'crumple' && this.slump ? this.slump.C || !this.slump.fall && CHAIN.crumple : this.st === 'rise' && this.drop?.front ? UPFRONT : CHAIN[this.st]; if (this.st === 'atk') { const m = this.mv, ks = keysOf(m, o0.id); if (!ks.mk) { ks.mk = ks.map(([a, p, s]) => [a, p && mirror(p), s]); ks.straight = ks.mk.straight = !m.w; } const cue = CUE[m.id] ? CUE[m.id] * (t < m.s ? t / m.s : clamp((m.s + m.a + 10 - t) / 10, 0, 1)) : 0; sampleChain(this.f > 0 ? ks : ks.mk, t + cue, this.from, m.air ? this.ref(S.fall) : this.ref(tgt), T, this.ev0); dir = T; }
+    else if (CH && t <= CH[CH.length - 1][0]) { const C = CH, k = this.f > 0 ? 'K1' : 'K2'; C[k] ||= C.map(([a, n, sh]) => [a, n && this.ref(S[n]), sh]); sampleChain(C[k], t, this.from, this.ref(this.sp), T, this.ev0); dir = T; }
     else if (this.st === 'crouch') tgt = S.crouch, blend = .3;
     else if (this.st === 'block') tgt = this.low ? S.crouchBlock : S.block, blend = .42;
     else if (this.st === 'guard') tgt = this.low ? S.crouchBlock : S.block, blend = .5;
@@ -213,17 +222,17 @@ class Fighter {
     else if (this.st === 'daze') tgt = mixP(S.daze, S.daze2, .5 - .5 * Math.cos(t / 19 + .35 * Math.sin(t / 31)), this.hitP), blend = .13;
     else if (this.st === 'bow') this.show ||= [['bow', .1, 2.6], ['rest1']], blend = this.easeIn(showAt(this.show, t / 60, this.hitP)), tgt = this.hitP;
     else if (this.st === 'taunt') this.show ||= [TAUNTS[o0.id] || TAUNTS.ronin], blend = Math.min(.5, .14 + showAt(this.show, t / 60 * 1.5, this.hitP) * .5), tgt = this.hitP;
-    if (dir) this.p = dir.slice(); else { tgt = this.ref(tgt); const k = 1 - Math.pow(1 - blend, dt * 60); easeTo(this.p, tgt, k); }
+    { const ev = this.ev ||= new Float64Array(NP + 2); if (dir) { speedOf(this.p, dir, dt, ev); this.p = dir.slice(); } else springTo(this.p, this.ref(tgt), ev, -Math.log(1 - Math.min(blend, .92)) * 120, dt); }
     const q = this.out; for (let i = 0; i < q.length; i++) q[i] = this.p[i];
     // breathing, weight shifting, footwork
-    const calm = this.st === 'idle' || this.st === 'crouch' || this.st === 'block' || this.st === 'win' ? 1 : 0, a = idle * 5.2 + this.side * 2, tired = 1 + (1 - this.hp / this.o.hp) * 1.2, br = Math.sin(idle * 2.6 * tired + this.side);
+    this.cw = lerp(this.cw ?? 1, ['idle', 'crouch', 'block', 'charge'].includes(this.st) ? 1 : 0, 1 - Math.exp(-dt * 15)); const cw = this.cw, calm = this.st === 'idle' || this.st === 'crouch' || this.st === 'block' || this.st === 'win' ? 1 : 0, a = idle * 5.2 + this.side * 2, tired = 1 + (1 - this.hp / this.o.hp) * 1.2, br = Math.sin(idle * 2.6 * tired + this.side);
     if (calm && this.st === 'win') { q[KI.cpit] += br * .03 * tired; q[KI.ly] += br * .012; q[KI.ry] += br * .012; q[KI.hpit] -= br * .015 * tired; } // out of breath
-    else if (calm) {
-      const R = RHYTHM[o0.id], still = this.st === 'idle' ? 1 : .4, k = R.k * still * (this.armT > 0 ? .6 : 1), L = loopAt(o0.id, idle * R.sp * (1 + (tired - 1) * .12) + this.side * 1.7);
+    else if (cw > .01 && !['launch', 'down', 'crumple', 'rise'].includes(this.st)) {
+      this.still = lerp(this.still ?? 1, this.st === 'idle' ? this.armT > 0 ? .6 : 1 : .4, 1 - Math.exp(-dt * 12)); const R = RHYTHM[o0.id], k = R.k * this.still * cw, L = loopAt(o0.id, idle * R.sp * (1 + (tired - 1) * .12) + this.side * 1.7);
       for (let j = 0; j < L.length; j++) { const v = L[j] * k * LGAIN[j]; if (this.f > 0) q[TAKES.lk[j]] += v; else q[LSW[j][0]] += v * LSW[j][1]; }
-      q[KI.cpit] += br * .018 * tired; q[KI.ly] += br * .007; q[KI.ry] += br * .007;
-      const sp = clamp(Math.abs(this.wv) / 1.6, 0, 1); if (sp > .03 && this.st === 'idle') {
-        const w = this.walk; q[KI.py] += Math.abs(Math.sin(w)) * .02 * sp; q[KI.pit] += clamp(this.wv * .035, -.1, .16); q[KI.yaw] += Math.sin(w) * .07 * sp; q[KI.cyaw] -= Math.sin(w - .4) * .11 * sp; q[KI.lz] -= Math.sin(w - .8) * .028 * sp; q[KI.rz] += Math.sin(w - .8) * .034 * sp; q[KI.crol] += Math.cos(w) * .025 * sp;
+      q[KI.cpit] += br * .018 * tired * cw; q[KI.ly] += br * .007 * cw; q[KI.ry] += br * .007 * cw;
+      const sp = clamp(Math.abs(this.wv) / 1.6, 0, 1) * cw; if (sp > .03) {
+        const w = this.walk; q[KI.py] += Math.abs(Math.sin(w)) * .02 * sp; q[KI.pit] += clamp(this.wv * .035, -.1, .16) * cw; q[KI.yaw] += Math.sin(w) * .07 * sp; q[KI.cyaw] -= Math.sin(w - .4) * .11 * sp; q[KI.lz] -= Math.sin(w - .8) * .028 * sp; q[KI.rz] += Math.sin(w - .8) * .034 * sp; q[KI.crol] += Math.cos(w) * .025 * sp;
       }
       const dg = this.dash > 0 && this.st === 'idle' ? Math.sin(Math.PI * Math.min(1, (17 - this.dash) / 16)) : 0; this.lunge = lerp(this.lunge || 0, dg, 1 - Math.exp(-dt * 26)); // a dash is a lunge: drop, drive off the back foot, catch it on the front one
       this.sink = lerp(this.sink || 0, this.leap > 0 ? 1 : 0, .3); if (this.sink > .02) { q[KI.py] -= .13 * this.sink; q[KI.cpit] += .16 * this.sink; q[KI.hpit] -= .1 * this.sink; q[KI.lz] -= .1 * this.sink; q[KI.rz] -= .1 * this.sink; }
@@ -234,9 +243,14 @@ class Fighter {
       const S4 = this.spr[4].x, S5 = clamp(this.spr[5].x, -.2, .2); if (this.y <= .1 && !['down', 'crumple', 'launch', 'rise'].includes(this.st)) { q[KI.py] += clamp(S4, -.16, .03); q[KI.cpit] -= S4 * 1.4; q[KI.hpit] -= S4 * .6; q[KI.ly] += S4 * .5; q[KI.ry] += S4 * .5; q[KI.pit] += S5 * .7; q[KI.cpit] += S5 * .8; q[KI.lz] += S5 * .35; q[KI.rz] += S5 * .35; } }
     // loose, springy reaction to being struck
     for (const s of this.spr) { s.v += (-s.x * 190 - s.v * 15) * dt; s.x += s.v * dt; } const mir = this.f, J = this.spr;
-    this.mo.follow(q, this.f, dt, { hpit: J[0].x, hyaw: J[1].x * mir, cpit: J[2].x, cyaw: J[3].x * mir }); { const m = this.st === 'atk' ? this.mv : null; this.mo.plant(this, q, dt, this.y <= .001 && PLANTED.has(this.st) && !(m && (m.turn || m.flip || m.tele || m.blink || m.air))); }
+    const pvt = this.pvt; this.pvt = 0; this.mo.follow(q, this.f, dt, { hpit: J[0].x, hyaw: J[1].x * mir, cpit: J[2].x, cyaw: J[3].x * mir }, pvt); { const m = this.st === 'atk' ? this.mv : null, u = Math.abs(this.tw || 0); if (u > .2 && this.y <= .001) { const l = .06 * Math.sin(Math.min(u, Math.PI)), s = Math.sin(u * 2) * this.f; q[KI.ay] += l * (s > 0 ? 1 : .25); q[KI.by] += l * (s > 0 ? .25 : 1); q[KI.py] -= l * .35; } this.mo.plant(this, q, dt, u < .2 && this.y <= .001 && PLANTED.has(this.st) && !(m && (m.turn || m.flip || m.tele || m.blink || m.air))); }
     // reach for the real contact point so blows connect
     this.roomT = 0; let body = 0; q[KI.pz] -= this.room; q[KI.pit] -= this.room * .35; q[KI.px] += this.slip || 0; const rv = this.steerV ||= V(), rl = this.steerL; if (rl) { q[KI[rl + 'x']] += rv.x; q[KI[rl + 'y']] += rv.y; q[KI[rl + 'z']] += rv.z; } if (this.st === 'atk' && LIFT[this.mv.id]) { const m = this.mv, u = clamp(Math.min(t / m.s, (m.s + m.a + 10 - t) / 10), 0, 1); q[KI[this.f > 0 ? 'ry' : 'ly']] += LIFT[m.id] * u * u; } let cut = 0;
+    let meet = null, sure = 0; if (this.st === 'atk' && this.mv.w && this.mv.limb === 'w' && !G.noMeet) { // ease the grip, the angle and the footing into the place where this blow lands
+      const m = this.mv, h = this.f > 0 ? 'r' : 'l', P = m.multi && m.multi.length ? [m.s, ...m.multi] : [m.s], W = this.arms.w, near = (foe.x - this.x) * this.f < m.reach + .5 && (foe.x - this.x) * this.f > 0 && foe.y < 1.1 && foe.st !== 'down';
+      for (let i = 0; i < P.length; i++) {
+        const e = MEET[this.o.id + m.id + (i ? '.' + i : '')]; if (!e) continue; const s = P[i], n = P[i + 1], b = i ? Math.min(7, s - P[i - 1]) : 8, w = _ss((t - s + b) / (b - .5)) * (1 - _ss((t - s - 1) / (n ? Math.min(7, n - s - 1) : m.a + 9))); if (t >= s - b && t <= s + 3) sure = 1; if (w <= 0) continue;
+        q[KI[h + 'x']] += e[0] * w * this.f; q[KI[h + 'y']] += e[1] * w; q[KI[h + 'z']] += e[2] * w; q[KI.wx] += e[3] * w * this.f; q[KI.wy] += e[4] * w; q[KI.wz] += e[5] * w; if (near) meet = (meet || 0) + w * roomFor(e, W, (foe.contact(this.part(s).aim, this.f).x - this.x) * this.f / this.o.scale); } }
     if (this.st === 'atk') {
       const m = this.part(t), gap = Math.abs(foe.x - this.x), on = t >= m.s - 4 && t <= m.s + (m.aim === 'chin' ? 1 : m.a), ok = gap < m.reach + .16 && foe.y < 1.1 && foe.st !== 'down' && (foe.x - this.x) * this.f > 0; this.aimW = on && ok ? Math.min(1, this.aimW + dt * 60 * .27) : Math.max(0, this.aimW - dt * 60 * (m.aim === 'chin' ? .4 : .16));
       const hand = m.limb === 'l' || m.limb === 'r', foot = m.limb === 'a' || m.limb === 'b', left = (m.limb === 'l' || m.limb === 'a') === this.f > 0;
@@ -245,10 +259,14 @@ class Fighter {
         chestQ(q); const min2 = m.aim === 'chin' ? .115 : .25, c = left ? 'L' : 'R', sh = _h.copy(OFF.sh[c]).applyQuaternion(_hq), dy = this.aimV.y - (q[KI.py] + .49 + sh.y), dz = this.aimV.z - (q[KI.pz] + .05 + sh.z), want = Math.sqrt(Math.max(.05, min2 - dy * dy)), far = Math.sqrt(Math.max(.05, .3 - dy * dy)); this.roomT = dz > far ? Math.max(far - dz, -.3) : clamp(want - dz, 0, .24); }
       else if (this.aimV && this.aimW > 0 && foot && !m.vy) { const dy = this.aimV.y - q[KI.py], far = Math.sqrt(Math.max(.1, .7 - dy * dy)); this.roomT = m.turn?.[3] ? clamp(q[KI.pz] - this.aimV.z - far, 0, .22) : clamp(far - (this.aimV.z - q[KI.pz]), -.22, 0); }
       if (on && ok && m.pt && !m.vy && (!this.hitDone || foe.pin)) body = { elbow: this.f > 0 ? 9 : 6, knee: this.f > 0 ? 15 : 12, head: 4, sho: this.f > 0 ? 8 : 5 }[m.pt]; if (m.pt && !body && this.aimW > .9) this.roomT = this.room;
-      cut = !G.noSteer && t >= m.s - 8 && t <= m.s + m.a && ok && m.w && m.limb === 'w' && !m.chainy && !m.orbit && !m.vy && (!this.hitDone || m.multi || foe.pin);
+      cut = !G.noSteer && t >= m.s - (sure ? 2 : 8) && t <= m.s + m.a && ok && m.w && m.limb === 'w' && !m.chainy && !m.orbit && !m.vy && (!this.hitDone || m.multi || foe.pin);
       if (this.aimV && this.aimW > 0 && 'lrab'.includes(m.limb)) { const l = m.limb; aim = { limb: this.f > 0 ? l : { l: 'r', r: 'l', a: 'b', b: 'a' }[l], v: this.aimV, w: this.aimW * .98, over: m.aim === 'chin' ? -.3 : .55 }; }
     }
-    if (!body) this.room += (this.roomT - this.room) * (1 - Math.exp(-dt * (this.roomT ? 34 : 18)));
+    let lead = 0; if (this.st === 'atk') { // elbows, knees, heads and shoulders: this strike's true reach is known, so the body steps in early and arrives on time
+      const m = this.part(t), e = OUT[this.o.id + m.id]; if (e && m.pt && !m.vy && t >= m.s - 8 && t <= m.s + m.a && (!this.hitDone || foe.pin) && Math.abs(foe.x - this.x) < m.reach + .5 && foe.y < 1.1 && foe.st !== 'down') {
+        const y = this.y + e[1] * this.o.scale, fx = foe.face(m.aim, y, this.z, this.f) ?? foe.contact(m.aim, this.f).x, R = clamp(e[0] - ((fx - this.x) * this.f + .02) / this.o.scale, -.3, .32) * _ss((t - m.s + 8) / 7.5); lead = 1; const r0 = this.room; this.room += (R - r0) * (1 - Math.exp(-dt * 45)); q[KI.pz] += r0 - this.room; this.roomT = this.room; } }
+    if (meet !== null) { lead = 1; const r0 = this.room; this.room += (meet - r0) * (1 - Math.exp(-dt * 50)); q[KI.pz] += r0 - this.room; this.roomT = this.room; }
+    if (!body && !lead) this.room += (this.roomT - this.room) * (1 - Math.exp(-dt * (this.roomT ? 34 : 18)));
     { const st = this.st, L = st === 'launch' ? [this.flipV ? .8 : .72, .09] : st === 'down' ? [.8, .05] : st === 'crumple' ? [clamp((t - 8) / 14, 0, .75), .1] : st === 'hit' && t < 12 ? [.4 * (this.hpw || 1), .14] : st === 'daze' || st === 'stagger' ? [.45, .12] : [0, .3]; this.spun(dt); this.seat(); this.limp.run(this, q, dt, L[0], L[1]); }
     const w = this.arms, armed = this.armed(), hand = this.f > 0 ? 'r' : 'l'; w.draw = clamp(w.draw + dt * (armed ? 11 : -5.5), 0, 1); const two = w.w.two && this.twoHand(); this.wtw = clamp(this.wtw + dt * (two && armed ? 9 : -9), 0, 1);
     if (w.draw > .3 && q[KI.ww] < .5 && this.st !== 'atk' && this.st !== 'win') { q[KI.ww] = .85 * w.draw; }
@@ -256,9 +274,9 @@ class Fighter {
     if (body || cut) { // elbows, knees, heads, shoulders and blades: move until that part meets the surface
       const m = this.part(t), c = foe.contact(m.aim, this.f), k = this.aimW, sc = this.o.scale, tw = w.draw > .05 ? { hand, two: w.w.two, tw: this.wtw * w.draw } : null; let ch = 0; const add = (l, x, y, z, lim) => { if (this.steerL !== l) { if (this.steerL) return; this.steerL = l; rv.set(0, 0, 0); } const a = rv.clone(); rv.add(V(x, y, z).multiplyScalar(k)).clampLength(0, lim); { const o = this.steerD ||= V(), n = V().subVectors(rv, a), g = n.clone().sub(o).clampLength(0, cut ? .045 : .035); n.copy(o).add(g).clampLength(0, cut ? .12 : .09); rv.copy(a).add(n); o.copy(n); } q[KI[l + 'x']] += rv.x - a.x; q[KI[l + 'y']] += rv.y - a.y; q[KI[l + 'z']] += rv.z - a.z; ch = 1; };
       if (cut && WPN.on) { // the nearest stretch of the weapon is steered onto the body
-        const g = this.toLocal(c), d = V(0, 0, 1).applyQuaternion(WPN.q), u = clamp(V().subVectors(g, WPN.p).dot(d), w.w.r0, w.w.len * .96), e = g.sub(WPN.p).addScaledVector(d, -u), n = e.length(), ex = n - (m.aim === 'head' || m.aim === 'chin' ? .05 : m.aim === 'shin' ? .04 : .09); if (ex > .01 && ex < .5) { e.multiplyScalar(ex / n * clamp((t - m.s + 9) / 8, .15, 1) / Math.max(k, .01)); add(hand, e.x, e.y, e.z, .24); if (u > w.w.len * .95 && e.z > 0) { const r0 = this.room; this.room = clamp(r0 - e.z * k * .7, -.3, .3); q[KI.pz] += r0 - this.room; } } else if (w.kind === 'hammer' && u < .6 && t < m.s + 1) { const r0 = this.room; this.room = Math.min(.32, r0 + Math.min(.075, (.6 - u) * .4) * d.z); q[KI.pz] += r0 - this.room; ch = 1; } this.roomT = this.room; }
+        const g = this.toLocal(c), d = V(0, 0, 1).applyQuaternion(WPN.q), u = clamp(V().subVectors(g, WPN.p).dot(d), w.w.r0, w.w.len * .96), e = g.sub(WPN.p).addScaledVector(d, -u), n = e.length(), ex = n - (m.aim === 'head' || m.aim === 'chin' ? .05 : m.aim === 'shin' ? .04 : .09); if (ex > .01 && ex < .5) { e.multiplyScalar(ex / n * clamp((t - m.s + 9) / 8, .15, 1) / Math.max(k, .01)); add(hand, e.x, e.y, e.z, sure ? .07 : .24); if (sure) ch = 1; else if (u > w.w.len * .95 && e.z > 0) { const r0 = this.room; this.room = clamp(r0 - e.z * k * .7, -.3, .3); q[KI.pz] += r0 - this.room; } } else if (!sure && w.kind === 'hammer' && u < .6 && t < m.s + 1) { const r0 = this.room; this.room = Math.min(.32, r0 + Math.min(.075, (.6 - u) * .4) * d.z); q[KI.pz] += r0 - this.room; ch = 1; } this.roomT = this.room; }
       if (body) { const p = this.bone(body), dz = clamp((c.z - p.z) * -this.f / sc, -.09, .09), dy = (c.y - p.y) / sc; if (m.pt === 'elbow' && Math.abs(dy) > .03) add(this.f > 0 ? 'r' : 'l', 0, dy * .8, 0, .3);
-        const fx = foe.face(m.aim, p.y, c.z * .6 + p.z * .4, this.f) ?? foe.face(m.aim, c.y, c.z, this.f); if (fx !== null) { const er = ((fx - p.x) * this.f - this.tipOut(body) + .02) / sc, r0 = this.room, s0 = this.slip || 0; this.room = clamp(r0 - er * k, -.3, .32); this.slip = clamp(s0 + dz * k * .6, -.12, .12); q[KI.pz] += r0 - this.room; q[KI.px] += this.slip - s0; ch = 1; } }
+        const fx = foe.face(m.aim, p.y, c.z * .6 + p.z * .4, this.f) ?? foe.face(m.aim, c.y, c.z, this.f); if (fx !== null) { const out = this.tipOut(body), er = ((fx - p.x) * this.f - out + .02) / sc, r0 = this.room, s0 = this.slip || 0, lim = (t >= m.s - 1 ? .1 : lead ? .02 : .06) * Math.min(1, dt * 60); this.room = clamp(r0 - clamp(er * k, -lim, lim), -.3, .32); this.slip = clamp(s0 + clamp(dz * k * .6, -.035, .035), -.12, .12); if (t >= m.s && !G.noLearn) OUT[this.o.id + m.id] ||= [((p.x - this.x) * this.f + out) / sc + r0, (p.y - this.y) / sc]; q[KI.pz] += r0 - this.room; q[KI.px] += this.slip - s0; ch = 1; } }
       if (ch) { applyPose(this.B, q, aim, this.y > .15, tw, this.mo.sw, 1e-5); this.seat(); this.g.updateMatrixWorld(true); } }
     if (!body && this.slip) this.slip *= Math.exp(-dt * 14); if (!cut && !body && this.steerL) { this.steerD?.set(0, 0, 0); rv.multiplyScalar(Math.exp(-dt * 14)); if (rv.length() < .003) this.steerL = null; }
     this.b.hurt.value += (clamp(1 - this.hp / this.o.hp, 0, 1) - this.b.hurt.value) * .1;
@@ -275,7 +293,17 @@ class Fighter {
   }
   easeIn(on) { return Math.min(1, .09 + on * on * 1.6); } // slide into a recording, then follow it exactly
   whirl(m, t) { const [p, q, n, r, z] = m.turn, e = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }; return n * 6.28319 * (Math.abs(n) > 1 ? clamp((t - p) / (q - p), 0, 1) : e((t - p) / (q - p)) - (r ? e((t - r) / (z - r)) : 0)); } // r, z: turns back the way it came
-  spun(dt) { const D = (this.st === 'launch' || this.st === 'down') && this.drop, to = D && D.turn ? D.d * Math.PI : 0, k = (this.st === 'rise' ? .15 : this.st === 'launch' || this.st === 'down' ? .17 : .24) * dt * 60; this.tw = (this.tw || 0) + clamp(to - (this.tw || 0), -k, k); }
+  spun(dt) { // whatever turn is left over unwinds like a real body: it gathers speed, then settles
+    const D = (this.st === 'launch' || this.st === 'down') && this.drop, to = D && D.turn ? D.d * Math.PI : 0, w = this.st === 'atk' ? 30 : this.st === 'launch' || this.st === 'down' || this.st === 'rise' ? 13 : 17, h = Math.min(dt, 1 / 20), d = (this.tw || 0) - to, v = this.twv || 0, e = Math.exp(-w * h), k = (v + w * d) * h; this.twv = (v - w * k) * e; this.tw = to + (d + k) * e; if (!to && Math.abs(this.tw) < .004 && Math.abs(this.twv) < .05) this.tw = this.twv = 0;
+  }
+  // changing sides is a turn on the feet, past the camera, not a flip in one frame
+  pivot() { this.tw = clamp((this.tw || 0) - this.f * Math.PI, -3.3, 3.3); this.twv = 0; this.pv = -(this.pv || 0); this.pvt = 1; this.from = this.p.slice(); }
+  // the body speeds up and slows down instead of jumping to full pace. Only what is drawn: reach and distance are untouched
+  glide(dt) {
+    const x = this.x; if (dt < .004) return x + (this.gd || 0); const h = Math.min(dt, 1 / 24); if (this.gx === undefined || Math.abs(x - this.gx) > .4) { this.gx = x; this.gu = this.gd = 0; return x; }
+    const cap = ['hit', 'launch', 'stagger', 'guard', 'crumple', 'held'].includes(this.st) ? 240 : 62, d = this.gd, back = -Math.sign(d) * Math.min(Math.abs(d) * .3 / h, .75 * Math.sqrt(2 * cap * Math.abs(d))); this.gu += clamp((x - this.gx) / h + back - this.gu, -cap * h, cap * h); this.gd = clamp(this.gx + d + this.gu * h - x, -.13, .13); this.gx = x; return x + this.gd;
+  }
+  pose(dt, foe) { const x = this.x, fx = foe.x; this.x = this.glide(dt); foe.x += foe.gd || 0; this.shape(dt, foe); this.x = x; foe.x = fx; }
   seat() { // place the body, including whole-body spins and flips
     const m = this.st === 'atk' ? this.mv : null, t = this.t, e = u => u * u * (3 - 2 * u); let yaw = this.f * Math.PI / 2, a = this.st === 'launch' ? this.ang : 0; if (this.tw) yaw += this.tw;
     if (m && m.turn) yaw += this.f * this.whirl(m, t);

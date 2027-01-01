@@ -86,11 +86,15 @@ function enc(p, out = new Float64Array(NP + 2)) { for (let i = 0; i < NP; i++) o
 function dec(e, out) { for (let i = 0; i < NP; i++) out[i] = e[i]; chestQ(e); for (const [i, c, r] of HANDS) { _h.set(e[i], e[i + 1], e[i + 2]); const l = _h.length(); if (l > .06) _h.multiplyScalar(e[r] / l); _h.add(OFF.sh[c]).applyQuaternion(_hq); out[i] = _h.x; out[i + 1] = _h.y; out[i + 2] = _h.z; } return out; }
 const _ea = enc(POSES.stance), _eb = enc(POSES.stance), _ec = enc(POSES.stance), _ed = enc(POSES.stance);
 function easeTo(p, tgt, k) { enc(p, _ea); enc(tgt, _eb); for (let i = 0; i < _ea.length; i++) _ea[i] += (_eb[i] - _ea[i]) * k; return dec(_ea, p); }
+const _sa = enc(POSES.stance), _sb = enc(POSES.stance);
+// how fast each part of a pose is moving, and a way of reaching a new one that starts from that speed and settles without a stop
+function speedOf(a, b, dt, v) { if (dt < .004) return; enc(a, _sa); enc(b, _sb); for (let i = 0; i < v.length; i++) v[i] = clamp((_sb[i] - _sa[i]) / dt, -24, 24); }
+function springTo(p, tgt, v, w, dt) { enc(p, _sa); enc(tgt, _sb); const e = Math.exp(-w * dt); for (let i = 0; i < v.length; i++) { const d = _sa[i] - _sb[i], k = (v[i] + w * d) * dt; v[i] = clamp((v[i] - w * k) * e, -24, 24); _sa[i] = _sb[i] + (d + k) * e; } return dec(_sa, p); }
 // Poses are passed through, not stopped at: speed carries across each key, builds into the blow and runs out in the follow-through.
-function flow(K, t, out, g) {
+function flow(K, t, out, g, v0) {
   let j = 0; while (j < K.length - 2 && t > K[j + 1].t) j++; const a = K[j], b = K[j + 1], h = Math.max(b.t - a.t, 1e-3), u = clamp((t - a.t) / h, 0, 1), pr = K[j - 1], nx = K[j + 2], hit = b.sh > 1.5, was = a.sh > 1.5, uu = u * u, u3 = uu * u, h10 = u3 - 2 * uu + u, h01 = 3 * uu - 2 * u3, h11 = u3 - uu;
   for (let i = 0; i < out.length; i++) { if (GROUP[i] !== g) continue; const d = (b.e[i] - a.e[i]) / h, dp = pr ? (a.e[i] - pr.e[i]) / Math.max(a.t - pr.t, 1e-3) : 0, dn = nx ? (nx.e[i] - b.e[i]) / Math.max(nx.t - b.t, 1e-3) : 0;
-    const m0 = dp * d <= 0 ? 0 : was ? Math.sign(d) * Math.min(Math.abs(dp) * 1.5, Math.abs(d) * 2.8) : 2 * dp * d / (dp + d), m1 = hit ? d * 1.9 : dn * d <= 0 ? 0 : 2 * dn * d / (dn + d);
+    const m0 = !j && v0 ? clamp(v0[i] / 60 * .85, -Math.abs(d) * 2 - .22 / h, Math.abs(d) * 2 + .22 / h) : dp * d <= 0 ? 0 : was ? Math.sign(d) * Math.min(Math.abs(dp) * 1.5, Math.abs(d) * 2.8) : 2 * dp * d / (dp + d), m1 = hit ? d * 1.9 : dn * d <= 0 ? 0 : 2 * dn * d / (dn + d);
     out[i] = a.e[i] + (b.e[i] - a.e[i]) * h01 + (m0 * h10 + m1 * h11) * h; }
   if (g === 3 && !nx && u > 0) for (const [, , r] of HANDS) out[r] -= Math.sin(u * Math.PI) * .07 * Math.min(1, Math.abs(b.e[r] - a.e[r]) * 5); // hands come home folded, not back down the same line
   return out;
@@ -104,13 +108,13 @@ function direct(K) {
     for (const [i, , r] of HANDS) { handAt(A.e, i, r, _p0); handAt(B.e, i, r, _p1).sub(_p0); handAt(src, i, r, _p2).sub(_p0); const d = _p1.lengthSq(), t = d > 1e-5 ? clamp(_p2.dot(_p1) / d, -1.2, 1.4) : 0; _p1.multiplyScalar(t); _p2.sub(_p1).multiplyScalar(j < a ? .4 : .5).add(_p1).add(_p0); if (_p2.length() < .13) _p2.setLength(.13); e[i] = _p2.x; e[i + 1] = _p2.y; e[i + 2] = _p2.z; e[r] = _p2.length(); }
     k.e = e; }
 }
-function sampleChain(keys, t, start, end, out) {
+function sampleChain(keys, t, start, end, out, v0) {
   const K = keys.K ||= [{ t: 0, e: enc(start), sh: 1 }, ...keys.map(([kt, p, sh]) => ({ t: kt, e: p ? enc(p) : enc(end), sh, end: !p }))]; enc(start, K[0].e); for (const k of K) { if (k.eo) k.e = k.eo; if (k.end) enc(end, k.e); }
   { const a = K[0].e, k1 = K[1], o = k1.e0 ||= k1.e; if (!k1.end && K[2] && k1.sh <= 1.5 && k1.t < 12) { // mid-combination there is no time to wind right back up: the shorter the time and the longer the way, the smaller the wind-up
       let d = Math.abs(o[KI.yaw] + o[KI.cyaw] - a[KI.yaw] - a[KI.cyaw]) * .45; d += Math.max(...HANDS.map(([i]) => Math.hypot(o[i] - a[i], o[i + 1] - a[i + 1], o[i + 2] - a[i + 2]))); const k = clamp(.125 * k1.t / Math.max(d, .01), .5, 1);
       if (k >= 1) k1.e = o; else { const e = k1.es ||= o.slice(); for (let i = 0; i < e.length; i++) e[i] = GROUP[i] === 3 || GROUP[i] < 2 ? a[i] + (o[i] - a[i]) * k : o[i]; for (const i of [KI.ax, KI.bx]) for (let j = 0; j < 5; j++) e[i + j] = o[i + j]; k1.e = e; } } }
   if (keys.straight) direct(K);
-  for (let g = 0; g < 4; g++) flow(K, Math.max(0, t + LEADS[g]), _ec, g); return dec(_ec, out);
+  for (let g = 0; g < 4; g++) flow(K, Math.max(0, t + LEADS[g] * Math.min(1, t / 4)), _ec, g, v0); return dec(_ec, out);
 }
 
 /* ---- every channel is on a spring, so nothing starts or stops dead ---- */
@@ -130,7 +134,8 @@ const _cw = V();
 class Motion {
   constructor(p, f) { this.x = [...enc(p)]; this.v = this.x.map(() => 0); this.last = this.x.slice(); this.sw = {}; this.f = f; this.feet = [{ on: 0 }, { on: 0 }]; this.carry = [new Carry(), new Carry()]; this.wt = 0; }
   turn(a) { const m = mirror(a.slice(0, NP)); m.push(a[NP + 1], a[NP]); return m; }
-  follow(q, f, dt, jolt) {
+  follow(q, f, dt, jolt, kept) {
+    if (f !== this.f && kept) { this.f = f; this.feet[0].on = this.feet[1].on = 0; for (const c of this.carry) c.flip(); } // turning on the spot: the same body, carried round
     if (f !== this.f) { this.x = this.turn(this.x); this.v = this.turn(this.v); this.last = this.turn(this.last); this.f = f; this.feet[0].on = this.feet[1].on = 0; const o = this.sw; this.sw = { 5: o[8], 8: o[5], ct: -(o.ct || 0), c0: -(o.ct || 0) }; for (const i of [5, 8]) this.sw[i]?.c?.flip(); for (const c of this.carry) c.flip(); for (const i of [5, 8]) { const w = this.sw[i]; if (w?.n) { w.n.y *= -1; w.n.z *= -1; w.h && (w.h.x *= -1); } } }
     const { x, v, last } = this, e = enc(q, _ed);
     for (let i = 0; i < e.length; i++) { const [w, z] = SPRING[i] || SPRING[KI.lx], tv = (e[i] - last[i]) / dt; last[i] = e[i]; const goal = e[i] + tv * 1.5 * z / w; v[i] = (v[i] + dt * w * w * (goal - x[i])) / (1 + 2 * z * w * dt + w * w * dt * dt); x[i] += v[i] * dt; e[i] = x[i]; }
